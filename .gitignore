@@ -1,0 +1,22 @@
+# Build output (rebuild with ./build.sh; publish DMG/zip as GitHub release assets instead)
+build/
+*.dmg
+*.zip
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+
+# Xcode / SwiftPM, in case the project is ever opened there
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+.build/
+
+# Editors
+.vscode/
+.idea/

@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to MacGrabber are listed here.
+
+## [1.2.0] — 2026-12-17
+
+### Added
+- **Settings** window (menu-bar icon › Settings…, or ⌘, in the editor).
+- **Quick Save**: a configurable global shortcut (default ⌃⌥⌘D) that captures the entire screen, a region or a window straight to a folder, skipping the editor.
+- Choice of Quick Save folder, file format (PNG, JPG, GIF, PDF, TIFF, HEIC) and quality.
+- Quick Save file names `MacGrabber_<date>_<number>`, numbered from the highest existing file so nothing is overwritten.
+- Menu items **Quick Save to Folder** and **Open Quick-Save Folder**.
+
+## [1.1.1] — 2026-12-17
+
+### Fixed
+- Crash when the mouse moved just as a region or window selection closed.
+
+## [1.1.0] — 2026-12-17
+
+### Added
+- Arrow head size: small, medium or large relative to the line.
+- Tapered arrow shafts.
+- Drop shadows on text, shapes, lines, strokes and arrows, with adjustable size, opacity and angle.
+- **Written by: Oskar Ruckle** in the About window.
+
+### Changed
+- The editor toolbar moved into the left-hand panel as an **Actions** group; tool icons are larger.
+
+## [1.0.0] — 2026-12-17
+
+### Added
+- First release: menu-bar capture of regions, windows and screens (multi-display), timed capture, the annotation editor, crop/resize/pixelate, export to PNG/JPEG/GIF/PDF/TIFF/HEIC, copy and print, and OCR.
+
+### Fixed (during 1.0 development)
+- Screen Recording permission loop caused by ad-hoc signing.
+- Black captures on recent macOS, by capturing in-process with ScreenCaptureKit.

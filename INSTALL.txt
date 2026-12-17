@@ -1,0 +1,45 @@
+MacGrabber 1.2 — Installation
+=============================
+
+Requirements: macOS 13 Ventura or later, Apple silicon or Intel.
+
+1. Drag "MacGrabber" onto the "Applications" folder in this window.
+
+2. Open MacGrabber from Applications.
+   This build is not notarised by Apple, so the first time macOS may say it
+   "cannot be opened" or "cannot verify the developer". To allow it:
+     • macOS 15 and later: try to open it once, then go to
+       System Settings › Privacy & Security, scroll down and click "Open Anyway".
+     • macOS 13–14: right-click (Control-click) MacGrabber › Open › Open.
+   Or, in Terminal:  xattr -dr com.apple.quarantine /Applications/MacGrabber.app
+
+3. Allow screen recording.
+   macOS asks for permission the first time. Turn MacGrabber on in
+   System Settings › Privacy & Security › Screen & System Audio Recording,
+   then quit MacGrabber (menu bar icon › Quit) and open it again.
+
+4. MacGrabber lives in the menu bar (camera viewfinder icon). It has no Dock
+   icon until an editor window is open.
+
+Shortcuts (work in any app)
+  ⌃⌥⌘4   Capture a region (press Space to switch to window picking)
+  ⌃⌥⌘3   Capture the entire screen (all displays)
+  ⌃⌥⌘5   Capture a window
+  ⌃⌥⌘T   Capture text (OCR) — copies the recognised text to the clipboard
+  ⌃⌥⌘D   Quick Save — capture straight to a folder, skipping the editor
+          (folder, file format, what to capture and the shortcut itself
+          are set in menu bar icon › Settings…)
+
+In the editor
+  Tools: V select · P pen · L line · H highlighter · U straight highlighter
+         R rectangle · Q rounded rectangle · O circle · A arrow · T text
+         X pixelate · C crop
+  ⌘C copy image · ⌘S save as (PNG/JPEG/GIF/PDF/TIFF/HEIC) · ⌘P print
+  ⌘Z undo · ⇧⌘Z redo · ⌥⌘I resize image · ⇧⌘T extract text
+  Shift while drawing = 45° lines / perfect squares and circles
+  ⌘-click selects any item with any tool; Delete removes it.
+
+To start MacGrabber automatically, add it in
+System Settings › General › Login Items.
+
+To uninstall, quit MacGrabber and move it from Applications to the Bin.
