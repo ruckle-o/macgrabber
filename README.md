@@ -64,8 +64,8 @@ No Xcode project, Swift packages or other dependencies are needed — `build.sh`
 ## Building
 
 ```bash
-git clone https://github.com/ruckle-o/MacGrabber.git
-cd MacGrabber
+git clone https://github.com/ruckle-o/macgrabber.git
+cd macgrabber
 ./build.sh
 ```
 
