@@ -2,6 +2,12 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.2.1] — 2026-12-18
+
+### Changed
+- New app icon based on the MacGrabber "MG" artwork.
+- The About window now shows the MacGrabber logotype, the version, the author and all shortcuts, including Quick Save.
+
 ## [1.2.0] — 2026-12-17
 
 ### Added

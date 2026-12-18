@@ -1,82 +1,59 @@
-// Generates MacGrabber's app icon set. Usage: MakeIcon <output.iconset>
+// Generates MacGrabber's app icon set from the artwork in Resources/Branding.
+// Usage: MakeIcon <source.png> <output.iconset>
+// The artwork is placed on a white macOS-style rounded square (the shape macOS expects;
+// non-square icons are otherwise put on a grey plate by recent macOS versions).
 import AppKit
 
-let out = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "AppIcon.iconset")
+let args = CommandLine.arguments
+guard args.count > 2, let art = NSImage(contentsOfFile: args[1]) else {
+    FileHandle.standardError.write("usage: MakeIcon <source.png> <output.iconset>\n".data(using: .utf8)!)
+    exit(1)
+}
+let out = URL(fileURLWithPath: args[2])
 try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
 func render(_ px: Int) -> Data? {
     let s = CGFloat(px)
-    guard let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0,
-                              space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-    NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+    guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
+                                     samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return nil }
+    rep.size = NSSize(width: s, height: s)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+    NSGraphicsContext.current?.imageInterpolation = .high
 
-    // Squircle-ish background with a blue → violet gradient.
-    let inset = s * 0.098
+    // Apple's icon grid: an 824/1024 rounded square, centred, with a soft drop shadow.
+    let inset = s * 100 / 1024
     let body = CGRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
-    let bg = NSBezierPath(roundedRect: body, xRadius: body.width * 0.225, yRadius: body.width * 0.225)
+    let tile = NSBezierPath(roundedRect: body, xRadius: body.width * 0.225, yRadius: body.width * 0.225)
     NSGraphicsContext.saveGraphicsState()
     let shadow = NSShadow()
-    shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
+    shadow.shadowColor = NSColor.black.withAlphaComponent(0.30)
     shadow.shadowBlurRadius = s * 0.02
     shadow.shadowOffset = NSSize(width: 0, height: -s * 0.01)
     shadow.set()
-    NSColor(srgbRed: 0.16, green: 0.42, blue: 0.98, alpha: 1).setFill()
-    bg.fill()
+    NSColor.white.setFill()
+    tile.fill()
     NSGraphicsContext.restoreGraphicsState()
-    NSGradient(colors: [NSColor(srgbRed: 0.10, green: 0.55, blue: 1.00, alpha: 1),
-                        NSColor(srgbRed: 0.45, green: 0.25, blue: 0.95, alpha: 1)])?.draw(in: bg, angle: -60)
+    NSGradient(starting: .white, ending: NSColor(white: 0.93, alpha: 1))?.draw(in: tile, angle: -90)
 
-    // Viewfinder corner brackets.
-    let frame = body.insetBy(dx: body.width * 0.17, dy: body.width * 0.17)
-    let arm = frame.width * 0.26
-    let lw = s * 0.045
-    NSColor.white.setStroke()
-    for (cx, cy, dx, dy) in [(frame.minX, frame.minY, 1.0, 1.0), (frame.maxX, frame.minY, -1.0, 1.0),
-                             (frame.minX, frame.maxY, 1.0, -1.0), (frame.maxX, frame.maxY, -1.0, -1.0)] {
-        let p = NSBezierPath()
-        p.move(to: NSPoint(x: cx, y: cy + CGFloat(dy) * arm))
-        p.line(to: NSPoint(x: cx, y: cy))
-        p.line(to: NSPoint(x: cx + CGFloat(dx) * arm, y: cy))
-        p.lineWidth = lw
-        p.lineCapStyle = .round
-        p.lineJoinStyle = .round
-        p.stroke()
-    }
+    // The artwork, as large as fits inside the tile with a small margin.
+    let pad = body.width * 0.04
+    let area = body.insetBy(dx: pad, dy: pad)
+    let a = art.size
+    let k = min(area.width / a.width, area.height / a.height)
+    let r = CGRect(x: area.midX - a.width * k / 2, y: area.midY - a.height * k / 2, width: a.width * k, height: a.height * k)
+    NSGraphicsContext.saveGraphicsState()
+    tile.addClip()
+    art.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1)
+    NSGraphicsContext.restoreGraphicsState()
 
-    // A red annotation arrow pointing into the frame.
-    let start = NSPoint(x: frame.minX + frame.width * 0.22, y: frame.minY + frame.height * 0.22)
-    let tip = NSPoint(x: frame.maxX - frame.width * 0.22, y: frame.maxY - frame.height * 0.22)
-    let dx = tip.x - start.x, dy = tip.y - start.y, len = hypot(dx, dy)
-    let ux = dx / len, uy = dy / len, nx = -uy, ny = ux
-    let w = s * 0.055, headL = s * 0.17, headW = s * 0.17
-    let neck = NSPoint(x: tip.x - ux * headL, y: tip.y - uy * headL)
-    func off(_ p: NSPoint, _ o: CGFloat) -> NSPoint { NSPoint(x: p.x + nx * o, y: p.y + ny * o) }
-    let arrow = NSBezierPath()
-    arrow.move(to: off(start, w * 0.35))
-    arrow.line(to: off(neck, w / 2))
-    arrow.line(to: off(neck, headW / 2))
-    arrow.line(to: tip)
-    arrow.line(to: off(neck, -headW / 2))
-    arrow.line(to: off(neck, -w / 2))
-    arrow.line(to: off(start, -w * 0.35))
-    arrow.close()
-    arrow.lineJoinStyle = .round
-    NSColor.white.setStroke()
-    arrow.lineWidth = s * 0.03
-    arrow.stroke()
-    NSColor(srgbRed: 1.0, green: 0.23, blue: 0.27, alpha: 1).setFill()
-    arrow.fill()
-
-    NSGraphicsContext.current = nil
-    guard let img = ctx.makeImage() else { return nil }
-    return NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])
+    NSGraphicsContext.restoreGraphicsState()
+    return rep.representation(using: .png, properties: [:])
 }
 
-for base in [16, 32, 128, 256, 512] {
-    for scale in [1, 2] {
-        let name = scale == 1 ? "icon_\(base)x\(base).png" : "icon_\(base)x\(base)@2x.png"
-        if let d = render(base * scale) { try d.write(to: out.appendingPathComponent(name)) }
-    }
+for (pt, scale) in [(16, 1), (16, 2), (32, 1), (32, 2), (128, 1), (128, 2), (256, 1), (256, 2), (512, 1), (512, 2)] {
+    let name = scale == 1 ? "icon_\(pt)x\(pt).png" : "icon_\(pt)x\(pt)@2x.png"
+    guard let data = render(pt * scale) else { exit(1) }
+    try data.write(to: out.appendingPathComponent(name))
 }
-print("Icon set written to \(out.path)")

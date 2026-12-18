@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var pendingCapture: (() -> Void)?
     private var quickSaveHotKey: UInt32?
     private var settingsController: SettingsWindowController?
+    private var aboutController: AboutWindowController?
 
     private let hotKeyMods = cmdKey | optionKey | controlKey
 
@@ -444,11 +445,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func showAbout(_ sender: Any?) {
+        // Rebuilt each time so the Quick Save shortcut shown is current.
+        aboutController?.close()   // its willClose notification removes it from `controllers`
+        let ac = AboutWindowController()
+        aboutController = ac
+        register(ac)
         NSApp.activate(ignoringOtherApps: true)
-        let credits = NSAttributedString(
-            string: "Written by: Oskar Ruckle\n\nScreen capture, annotation and text recognition for macOS.\n\nShortcuts (work anywhere):\n⌃⌥⌘4  Capture region\n⌃⌥⌘3  Capture entire screen\n⌃⌥⌘5  Capture window\n⌃⌥⌘T  Capture text (OCR)",
-            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor])
-        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .applicationName: "MacGrabber"])
+        ac.showWindow(nil)
+        ac.window?.makeKeyAndOrderFront(nil)
     }
 
     // MARK: Main menu (shown while an editor is open)

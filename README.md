@@ -2,7 +2,9 @@
   <img src="docs/icon.png" width="128" alt="MacGrabber icon">
 </p>
 
-<h1 align="center">MacGrabber</h1>
+<h1 align="center">
+  <img src="Resources/Branding/macgrabber-logo.png" width="520" alt="MacGrabber">
+</h1>
 
 <p align="center">
   A native macOS menu-bar app for screen captures, annotation and text recognition.<br>
@@ -132,8 +134,10 @@ Sources/
   Settings.swift               Settings, Quick Save naming, shortcut recorder
   HotKeys.swift                Global shortcuts (Carbon, no Accessibility permission needed)
   Utilities.swift              Shared helpers
+Sources/About.swift            The About window with the logotype
 Resources/Info.plist           Bundle metadata and version
-Tools/MakeIcon.swift           Generates the app icon at build time
+Resources/Branding/            Logotype and icon artwork
+Tools/MakeIcon.swift           Builds the app icon from the icon artwork at build time
 build.sh                       Build, sign and package
 INSTALL.txt                    End-user install guide (copied into the DMG)
 ```

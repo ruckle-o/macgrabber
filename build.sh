@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="MacGrabber"
-VERSION="1.2.0"
+VERSION="1.2.1"
 MIN_MACOS="13.0"
 BUILD="build"
 APP="$BUILD/$APP_NAME.app"
@@ -25,7 +25,7 @@ xcrun swiftc -O -swift-version 5 -sdk "$SDK" -target "x86_64-apple-macos$MIN_MAC
 
 echo "▸ Generating icon…"
 xcrun swiftc -O -sdk "$SDK" Tools/MakeIcon.swift -o "$BUILD/tools/MakeIcon"
-"$BUILD/tools/MakeIcon" "$BUILD/AppIcon.iconset"
+"$BUILD/tools/MakeIcon" Resources/Branding/macgrabber-icon.png "$BUILD/AppIcon.iconset"
 iconutil -c icns "$BUILD/AppIcon.iconset" -o "$BUILD/AppIcon.icns"
 
 echo "▸ Assembling $APP…"
@@ -33,6 +33,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$BUILD/arm64/$APP_NAME" "$BUILD/x86_64/$APP_NAME" -output "$APP/Contents/MacOS/$APP_NAME"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp "$BUILD/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp Resources/Branding/macgrabber-logo.png "$APP/Contents/Resources/Logo.png"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 echo "▸ Signing ($SIGN_ID)…"
