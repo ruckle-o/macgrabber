@@ -22,6 +22,7 @@
 - Capture a **region**, a **window**, the **entire screen** or a single display — multi-monitor setups are stitched in their real arrangement
 - **Timed capture** (3, 5 or 10 seconds) to get windows in order first
 - **Quick Save**: a configurable global shortcut that captures straight to a folder in your chosen format, skipping the editor — files are named `MacGrabber_2026-12-17_0001.png` with an ever-increasing number
+- **Watermark** (optional): stamp a PNG or GIF logo, with transparency, in any of the four corners of every capture, with adjustable padding
 - Global shortcuts that work in any app (see below)
 
 **Edit** — everything stays movable, resizable and re-colourable until you save
@@ -115,7 +116,11 @@ In the editor: **V** select · **P** pen · **L** line · **H** highlighter · *
 
 <img src="docs/settings.png" width="560" alt="MacGrabber Settings">
 
-Open from the menu-bar icon › **Settings…** (or ⌘, in the editor) to choose the Quick Save folder, file format, quality, what to capture and the shortcut.
+Open from the menu-bar icon › **Settings…** (or ⌘, in the editor) to set up:
+
+- **Quick Save**: the folder, file format, quality, what to capture and the shortcut.
+- **Watermark**: a PNG or GIF (transparency is kept) stamped in one or more corners of every capture, a set number of pixels from the edges. Images larger than 200 × 200 pixels are scaled down to fit. The watermark shows in the editor and is included when you save, copy or print, and in Quick Save files; it is left out of text recognition. Images you open from a file or the clipboard are not stamped.
+- **Menu bar icon**: the colour MG logo, or a simple one-colour symbol.
 
 ## Project layout
 
@@ -131,7 +136,8 @@ Sources/
   Inspector.swift              The left-hand tool and style panel
   Exporter.swift               Save, copy and print
   TextRecognition.swift        OCR and the recognised-text window
-  Settings.swift               Settings, Quick Save naming, shortcut recorder
+  Settings.swift               Settings window, Quick Save naming, shortcut recorder
+  Watermark.swift              The optional corner watermark
   HotKeys.swift                Global shortcuts (Carbon, no Accessibility permission needed)
   Utilities.swift              Shared helpers
 Sources/About.swift            The About window with the logotype

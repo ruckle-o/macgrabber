@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="MacGrabber"
-VERSION="1.2.1"
+VERSION="1.3.0"
 MIN_MACOS="13.0"
 BUILD="build"
 APP="$BUILD/$APP_NAME.app"
@@ -34,6 +34,8 @@ lipo -create "$BUILD/arm64/$APP_NAME" "$BUILD/x86_64/$APP_NAME" -output "$APP/Co
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp "$BUILD/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/Branding/macgrabber-logo.png "$APP/Contents/Resources/Logo.png"
+# Menu bar icon: the MG artwork, pre-shrunk so the app doesn't load the full-size file at launch.
+sips -Z 128 Resources/Branding/macgrabber-icon.png --out "$APP/Contents/Resources/MenuBarIcon.png" >/dev/null
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 echo "▸ Signing ($SIGN_ID)…"

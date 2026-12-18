@@ -46,12 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            let img = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "MacGrabber")
-            img?.isTemplate = true
-            button.image = img
             button.imagePosition = .imageLeading
             button.toolTip = "MacGrabber"
         }
+        updateStatusIcon()
         statusMenu.delegate = self
         statusMenu.autoenablesItems = false
         statusItem.menu = statusMenu
@@ -152,6 +150,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         m.addItem(quit)
     }
 
+    /// The colour MG logo, or the plain one-colour symbol (Settings › Menu bar icon).
+    private func updateStatusIcon() {
+        guard let button = statusItem.button else { return }
+        if Settings.colourMenuBarIcon, let art = Bundle.main.image(forResource: "MenuBarIcon") {
+            // Redrawn at each screen scale for a crisp result.
+            let side: CGFloat = 22
+            let icon = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+                NSGraphicsContext.current?.imageInterpolation = .high
+                let a = art.size
+                let k = min(rect.width / a.width, rect.height / a.height)
+                let r = NSRect(x: rect.midX - a.width * k / 2, y: rect.midY - a.height * k / 2,
+                               width: a.width * k, height: a.height * k)
+                art.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1)
+                return true
+            }
+            icon.isTemplate = false
+            icon.accessibilityDescription = "MacGrabber"
+            button.image = icon
+        } else {
+            let img = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "MacGrabber")
+            img?.isTemplate = true
+            button.image = img
+        }
+    }
+
     // MARK: Hot keys
 
     private func registerHotKeys() {
@@ -200,7 +223,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func handle(_ result: (CGImage, CGFloat)?) {
         guard let (img, unit) = result else { return } // cancelled
-        openEditor(image: img, unit: unit)
+        openEditor(image: img, unit: unit, watermark: Watermark.current)
     }
 
     @objc func captureRegion(_ sender: Any?) {
@@ -317,7 +340,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let format = Settings.quickSaveFormat
         do {
             let url = try QuickSave.nextURL(in: Settings.quickSaveFolder, format: format)
-            try Exporter.write(image: image, unit: unit, format: format, quality: Settings.quickSaveQuality,
+            let stamped = Watermark.current.map { Watermark.apply($0, to: image) } ?? image
+            try Exporter.write(image: stamped, unit: unit, format: format, quality: Settings.quickSaveQuality,
                                scale: 1, to: url)
             if Settings.quickSaveSound { NSSound(named: "Glass")?.play() }
             flashStatus(" Saved \(url.deletingPathExtension().lastPathComponent.split(separator: "_").last ?? "")")
@@ -352,6 +376,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if settingsController == nil {
             let sc = SettingsWindowController()
             sc.onShortcutChange = { [weak self] _ in self?.registerQuickSaveShortcut() ?? false }
+            sc.onMenuBarIconChange = { [weak self] in self?.updateStatusIcon() }
             settingsController = sc
         }
         guard let sc = settingsController else { return }
@@ -391,8 +416,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Windows
 
-    func openEditor(image: CGImage, unit: CGFloat) {
+    func openEditor(image: CGImage, unit: CGFloat, watermark: Watermark.Config? = nil) {
         let wc = EditorWindowController(image: image, unit: unit)
+        wc.canvas.watermark = watermark
         register(wc)
         wc.showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)

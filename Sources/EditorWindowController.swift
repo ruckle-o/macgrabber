@@ -148,7 +148,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
     @objc func cropTool(_ sender: Any?) { select(tool: .crop) }
 
     @objc func extractText(_ sender: Any?) {
-        guard var img = canvas.renderFinal() else { return }
+        guard var img = canvas.renderFinal(watermarked: false) else { return }   // OCR: leave the stamp out
         if canvas.tool == .crop, let r = canvas.cropRect, r.width > 4, r.height > 4, let c = img.cropping(to: r.integral) {
             img = c
         }

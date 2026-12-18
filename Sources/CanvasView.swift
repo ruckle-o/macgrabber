@@ -16,6 +16,8 @@ struct Snapshot {
 /// the enclosing scroll view handles zooming through magnification.
 final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     private(set) var baseImage: CGImage
+    /// Stamped in the chosen corners of the (current, possibly cropped) image.
+    var watermark: Watermark.Config? { didSet { needsDisplay = true } }
     private(set) var renderer: Renderer
     private(set) var annotations: [Annotation] = []
     let unit: CGFloat
@@ -245,7 +247,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     }
 
     /// Flattens the image and all annotations into a bitmap.
-    func renderFinal(background: NSColor? = nil) -> CGImage? {
+    func renderFinal(background: NSColor? = nil, watermarked: Bool = true) -> CGImage? {
         commitTextEditing()
         let w = baseImage.width, h = baseImage.height
         guard let ctx = makeBitmapContext(width: w, height: h) else { return nil }
@@ -261,6 +263,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         ctx.interpolationQuality = .high
         drawImage(ctx, baseImage, in: full)
         for a in annotations { a.render(ctx, renderer: renderer) }
+        if watermarked, let wm = watermark { Watermark.draw(wm, in: ctx, imageSize: CGSize(width: w, height: h)) }
         NSGraphicsContext.restoreGraphicsState()
         return ctx.makeImage()
     }
@@ -275,6 +278,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         ctx.restoreGState()
 
         for a in annotations { a.render(ctx, renderer: renderer) }
+        if let wm = watermark { Watermark.draw(wm, in: ctx, imageSize: bounds.size) }
 
         if let s = selected, tool != .crop { drawSelection(ctx, s) }
 

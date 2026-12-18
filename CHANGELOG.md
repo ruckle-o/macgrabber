@@ -2,6 +2,15 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.3.0] — 2026-12-18
+
+### Added
+- **Watermark** (optional, in Settings): stamp a PNG or GIF with transparency in any of the four corners of every capture, with padding in pixels. Watermarks are limited to 200 × 200 pixels. Shown in the editor, included when saving, copying, printing and in Quick Save; left out of text recognition.
+- Setting for the menu bar icon: colour MG logo or a simple one-colour symbol.
+
+### Changed
+- The menu bar icon is now the colour MG logo by default.
+
 ## [1.2.1] — 2026-12-18
 
 ### Changed

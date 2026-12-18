@@ -109,6 +109,29 @@ enum Settings {
         set { d.set(newValue, forKey: "quickSaveSound") }
     }
 
+    static var watermarkEnabled: Bool {
+        get { d.bool(forKey: "watermarkEnabled") }
+        set { d.set(newValue, forKey: "watermarkEnabled") }
+    }
+
+    /// Bitmask of Watermark.Corners; default lower right.
+    static var watermarkCorners: Int {
+        get { d.object(forKey: "watermarkCorners") as? Int ?? Watermark.Corners.bottomRight.rawValue }
+        set { d.set(newValue, forKey: "watermarkCorners") }
+    }
+
+    /// Distance from the image edges, in image pixels.
+    static var watermarkPadding: Int {
+        get { d.object(forKey: "watermarkPadding") as? Int ?? 20 }
+        set { d.set(newValue, forKey: "watermarkPadding") }
+    }
+
+    /// true = the colour MG logo in the menu bar; false = the plain one-colour symbol.
+    static var colourMenuBarIcon: Bool {
+        get { d.object(forKey: "colourMenuBarIcon") as? Bool ?? true }
+        set { d.set(newValue, forKey: "colourMenuBarIcon") }
+    }
+
     /// nil = shortcut switched off.
     static var quickSaveShortcut: Shortcut? {
         get {
@@ -272,6 +295,19 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let soundCheck = NSButton(checkboxWithTitle: "Play a sound when a capture is saved", target: nil, action: nil)
     private let exampleLabel = NSTextField(labelWithString: "")
 
+    private let wmCheck = NSButton(checkboxWithTitle: "Stamp every capture with a watermark", target: nil, action: nil)
+    private let wmPreview = NSImageView()
+    private let wmInfo = NSTextField(labelWithString: "")
+    private let wmChoose = NSButton(title: "Choose Image…", target: nil, action: nil)
+    private let wmRemove = NSButton(title: "Remove", target: nil, action: nil)
+    private var wmCornerChecks: [NSButton] = []
+    private let wmPadding = NSTextField()
+    private let wmStepper = NSStepper()
+    private let iconPopup = NSPopUpButton()
+
+    /// Called when the menu bar icon style changes.
+    var onMenuBarIconChange: (() -> Void)?
+
     /// Called when the shortcut changes; returns false if macOS refused to register it.
     var onShortcutChange: ((Shortcut?) -> Bool)?
 
@@ -347,6 +383,91 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let header = NSTextField(labelWithString: "Quick Save — capture straight to a folder, skipping the editor")
         header.font = .boldSystemFont(ofSize: 13)
 
+        // Watermark
+        wmCheck.target = self
+        wmCheck.action = #selector(watermarkToggled(_:))
+        wmPreview.imageScaling = .scaleProportionallyDown
+        wmPreview.wantsLayer = true
+        wmPreview.layer?.backgroundColor = NSColor.quaternaryLabelColor.cgColor
+        wmPreview.layer?.cornerRadius = 6
+        wmPreview.translatesAutoresizingMaskIntoConstraints = false
+        wmPreview.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        wmPreview.heightAnchor.constraint(equalToConstant: 56).isActive = true
+        wmChoose.target = self
+        wmChoose.action = #selector(chooseWatermark(_:))
+        wmRemove.target = self
+        wmRemove.action = #selector(removeWatermark(_:))
+        wmInfo.font = .systemFont(ofSize: 11)
+        wmInfo.textColor = .secondaryLabelColor
+        let wmButtons = NSStackView(views: [wmChoose, wmRemove])
+        wmButtons.spacing = 6
+        let wmRight = NSStackView(views: [wmButtons, wmInfo])
+        wmRight.orientation = .vertical
+        wmRight.alignment = .leading
+        wmRight.spacing = 4
+        let wmImageRow = NSStackView(views: [wmPreview, wmRight])
+        wmImageRow.spacing = 10
+        wmImageRow.alignment = .centerY
+
+        for (corner, title) in Watermark.Corners.all {
+            let b = NSButton(checkboxWithTitle: title, target: self, action: #selector(cornersChanged(_:)))
+            b.tag = corner.rawValue
+            wmCornerChecks.append(b)
+        }
+        let cornerGrid = NSGridView(views: [[wmCornerChecks[0], wmCornerChecks[1]],
+                                            [wmCornerChecks[2], wmCornerChecks[3]]])
+        cornerGrid.columnSpacing = 18
+        cornerGrid.rowSpacing = 4
+
+        let f = NumberFormatter()
+        f.minimum = 0
+        f.maximum = 2000
+        f.allowsFloats = false
+        wmPadding.formatter = f
+        wmPadding.alignment = .right
+        wmPadding.target = self
+        wmPadding.action = #selector(paddingTyped(_:))
+        wmPadding.widthAnchor.constraint(equalToConstant: 56).isActive = true
+        wmStepper.minValue = 0
+        wmStepper.maxValue = 2000
+        wmStepper.increment = 1
+        wmStepper.valueWraps = false
+        wmStepper.target = self
+        wmStepper.action = #selector(paddingStepped(_:))
+        let paddingRow = NSStackView(views: [wmPadding, wmStepper, NSTextField(labelWithString: "pixels from the edges")])
+        paddingRow.spacing = 4
+
+        let wmHeader = NSTextField(labelWithString: "Watermark — a stamp added to every capture (optional)")
+        wmHeader.font = .boldSystemFont(ofSize: 13)
+
+        let wmGrid = NSGridView(views: [
+            [NSGridCell.emptyContentView, wmCheck],
+            [label("Image:"), wmImageRow],
+            [label("Corners:"), cornerGrid],
+            [label("Padding:"), paddingRow],
+            [NSGridCell.emptyContentView, note("Use a PNG or GIF; transparent areas stay transparent. Images larger than \(Int(Watermark.maxSize)) × \(Int(Watermark.maxSize)) pixels are scaled down to fit. The watermark is shown in the editor and included when you save, copy or print, and in Quick Save files.")],
+        ])
+        wmGrid.column(at: 0).xPlacement = .trailing
+        wmGrid.rowAlignment = .firstBaseline
+        wmGrid.row(at: 1).rowAlignment = .none
+        wmGrid.row(at: 1).yPlacement = .center
+        wmGrid.rowSpacing = 10
+        wmGrid.columnSpacing = 10
+
+        // Menu bar icon
+        iconPopup.addItems(withTitles: ["MG logo (colour)", "Simple symbol (one colour)"])
+        iconPopup.target = self
+        iconPopup.action = #selector(iconStyleChanged(_:))
+        let genHeader = NSTextField(labelWithString: "General")
+        genHeader.font = .boldSystemFont(ofSize: 13)
+        let genGrid = NSGridView(views: [[label("Menu bar icon:"), iconPopup]])
+        genGrid.column(at: 0).xPlacement = .trailing
+        genGrid.rowAlignment = .firstBaseline
+        genGrid.columnSpacing = 10
+
+        // Line up the label columns of all three sections.
+        for g in [wmGrid, genGrid] { g.column(at: 0).width = 110 }
+
         let grid = NSGridView(views: [
             [label("Save to folder:"), folderRow],
             [label("File format:"), formatPopup],
@@ -359,11 +480,18 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             [NSGridCell.emptyContentView, note("Numbers continue from the highest MacGrabber_… file in the folder, so existing files are never overwritten. Quick Save is also in the menu bar menu.")],
         ])
         grid.column(at: 0).xPlacement = .trailing
+        grid.column(at: 0).width = 110
         grid.rowAlignment = .firstBaseline
         grid.rowSpacing = 10
         grid.columnSpacing = 10
 
-        let stack = NSStackView(views: [header, grid])
+        func separator() -> NSView {
+            let b = NSBox()
+            b.boxType = .separator
+            return b
+        }
+        let sep1 = separator(), sep2 = separator()
+        let stack = NSStackView(views: [header, grid, sep1, wmHeader, wmGrid, sep2, genHeader, genGrid])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 16
@@ -371,6 +499,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         stack.translatesAutoresizingMaskIntoConstraints = false
         let root = NSView()
         root.addSubview(stack)
+        for s in [sep1, sep2] {
+            s.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -40).isActive = true
+        }
         NSLayoutConstraint.activate([
             stack.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -387,6 +518,12 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         modePopup.selectItem(at: Settings.quickSaveMode.rawValue)
         shortcutField.shortcut = Settings.quickSaveShortcut
         soundCheck.state = Settings.quickSaveSound ? .on : .off
+        wmCheck.state = Settings.watermarkEnabled ? .on : .off
+        for b in wmCornerChecks { b.state = Settings.watermarkCorners & b.tag != 0 ? .on : .off }
+        wmPadding.integerValue = Settings.watermarkPadding
+        wmStepper.integerValue = Settings.watermarkPadding
+        iconPopup.selectItem(at: Settings.colourMenuBarIcon ? 0 : 1)
+        refreshWatermark()
         refresh()
     }
 
@@ -469,4 +606,83 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowDidBecomeKey(_ notification: Notification) { refresh() }
+
+    // MARK: Watermark
+
+    private func refreshWatermark() {
+        let on = Settings.watermarkEnabled
+        if let img = Watermark.storedImage {
+            wmPreview.image = NSImage(cgImage: img, size: .zero)
+            let s = Watermark.drawSize(of: img)
+            let scaled = img.width > Int(s.width) || img.height > Int(s.height)
+            wmInfo.stringValue = "\(img.width) × \(img.height) px" + (scaled ? " — drawn at \(Int(s.width)) × \(Int(s.height))" : "")
+            wmRemove.isEnabled = true
+        } else {
+            wmPreview.image = nil
+            wmInfo.stringValue = "No image chosen"
+            wmRemove.isEnabled = false
+        }
+        wmInfo.textColor = on && Watermark.storedImage == nil ? .systemRed : .secondaryLabelColor
+        for c in [wmChoose, wmRemove] + wmCornerChecks as [NSControl] { if c !== wmRemove { c.isEnabled = on } }
+        wmRemove.isEnabled = on && Watermark.storedImage != nil
+        wmPadding.isEnabled = on
+        wmStepper.isEnabled = on
+        wmPreview.alphaValue = on ? 1 : 0.4
+    }
+
+    @objc private func watermarkToggled(_ sender: Any?) {
+        Settings.watermarkEnabled = wmCheck.state == .on
+        refreshWatermark()
+        if Settings.watermarkEnabled && Watermark.storedImage == nil { chooseWatermark(nil) }
+    }
+
+    @objc private func chooseWatermark(_ sender: Any?) {
+        guard let w = window else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.png, .gif]
+        panel.canChooseDirectories = false
+        panel.prompt = "Use Image"
+        panel.message = "Choose a PNG or GIF to stamp on your captures"
+        panel.beginSheetModal(for: w) { [weak self] r in
+            guard r == .OK, let url = panel.url else { return }
+            do {
+                _ = try Watermark.importImage(from: url)
+            } catch {
+                NSAlert(error: error).beginSheetModal(for: w, completionHandler: nil)
+            }
+            self?.refreshWatermark()
+        }
+    }
+
+    @objc private func removeWatermark(_ sender: Any?) {
+        Watermark.removeStoredImage()
+        refreshWatermark()
+    }
+
+    @objc private func cornersChanged(_ sender: Any?) {
+        var mask = 0
+        for b in wmCornerChecks where b.state == .on { mask |= b.tag }
+        Settings.watermarkCorners = mask
+    }
+
+    @objc private func paddingTyped(_ sender: Any?) {
+        let v = max(0, min(2000, wmPadding.integerValue))
+        Settings.watermarkPadding = v
+        wmStepper.integerValue = v
+    }
+
+    @objc private func paddingStepped(_ sender: Any?) {
+        Settings.watermarkPadding = wmStepper.integerValue
+        wmPadding.integerValue = wmStepper.integerValue
+    }
+
+    @objc private func iconStyleChanged(_ sender: Any?) {
+        Settings.colourMenuBarIcon = iconPopup.indexOfSelectedItem == 0
+        onMenuBarIconChange?()
+    }
+
+    /// Saves a padding value that was typed but not yet confirmed with Return.
+    func windowWillClose(_ notification: Notification) {
+        if wmPadding.currentEditor() != nil { paddingTyped(nil) }
+    }
 }
