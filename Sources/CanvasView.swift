@@ -289,7 +289,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         let m = magnification
         ctx.saveGState()
         if a.showsSelectionFrame || a === editingText {
-            ctx.setStrokeColor(NSColor.controlAccentColor.cgColor)
+            ctx.setStrokeColor(Theme.green.cgColor)
             ctx.setLineWidth(1.2 / m)
             ctx.setLineDash(phase: 0, lengths: [5 / m, 3 / m])
             ctx.stroke(a.selectionFrame)
@@ -307,7 +307,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             let r = CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)
             ctx.setFillColor(NSColor.white.cgColor)
             ctx.fill(r)
-            ctx.setStrokeColor(NSColor.controlAccentColor.cgColor)
+            ctx.setStrokeColor(Theme.green.cgColor)
             ctx.stroke(r)
         }
         ctx.restoreGState()

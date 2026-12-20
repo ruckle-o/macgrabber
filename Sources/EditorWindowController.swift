@@ -43,7 +43,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
         scrollView.allowsMagnification = true
         scrollView.minMagnification = 0.05
         scrollView.maxMagnification = 16
-        scrollView.backgroundColor = NSColor(white: 0.18, alpha: 1)
+        scrollView.backgroundColor = Theme.canvasBackground
         scrollView.drawsBackground = true
 
         let divider = DividerView()
@@ -66,6 +66,8 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
             scrollView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
         ])
         window.contentView = root
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = Theme.titlebar
         window.minSize = NSSize(width: 760, height: 560)
     }
 
@@ -265,7 +267,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
 final class DividerView: NSView {
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
     override func draw(_ dirtyRect: NSRect) {
-        NSColor.separatorColor.setFill()
+        Theme.line.setFill()
         bounds.fill()
     }
 }

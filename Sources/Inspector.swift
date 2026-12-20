@@ -96,16 +96,17 @@ final class SwatchGrid: NSView {
     override func draw(_ dirtyRect: NSRect) {
         for (i, c) in colors.enumerated() {
             let r = rect(for: i)
-            let path = NSBezierPath(roundedRect: r, xRadius: 4, yRadius: 4)
+            let path = NSBezierPath(roundedRect: r, xRadius: Theme.swatchRadius, yRadius: Theme.swatchRadius)
             c.setFill()
             path.fill()
-            NSColor.separatorColor.setStroke()
+            Theme.line.setStroke()
             path.lineWidth = 1
             path.stroke()
             if i == selectedIndex {
-                let ring = NSBezierPath(roundedRect: r.insetBy(dx: -2, dy: -2), xRadius: 5, yRadius: 5)
+                let ring = NSBezierPath(roundedRect: r.insetBy(dx: -2, dy: -2), xRadius: Theme.swatchRadius + 2,
+                                        yRadius: Theme.swatchRadius + 2)
                 ring.lineWidth = 2
-                NSColor.controlAccentColor.setStroke()
+                Theme.green.setStroke()
                 ring.stroke()
             }
         }
@@ -131,17 +132,17 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     var style = Style()
     private(set) var tool: Tool = .pen
 
-    private var toolRows: [NSSegmentedControl] = []
-    private let widthControl = NSSegmentedControl()
+    private var toolGrid: ThemedSegments!
+    private var widthControl: ThemedSegments!
     private let colorGrid = SwatchGrid(swatch: CGSize(width: 34, height: 22), columns: 5)
     private let colorWell = NSColorWell()
-    private let outlineCheck = NSButton(checkboxWithTitle: "Outline", target: nil, action: nil)
+    private let outlineCheck = ThemedCheckbox(title: "Outline")
     private let outlineGrid = SwatchGrid(swatch: CGSize(width: 34, height: 16), columns: 5)
     private let outlineWell = NSColorWell()
-    private let outlineWidthControl = NSSegmentedControl()
+    private var outlineWidthControl: ThemedSegments!
     private let fontPopup = NSPopUpButton()
     private let sizeCombo = NSComboBox()
-    private let boldCheck = NSButton(checkboxWithTitle: "Bold", target: nil, action: nil)
+    private let boldCheck = ThemedCheckbox(title: "Bold")
     private let pixelSlider = NSSlider(value: 10, minValue: 3, maxValue: 60, target: nil, action: nil)
     private let pixelLabel = NSTextField(labelWithString: "")
 
@@ -153,20 +154,22 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     private var cropSection = NSView()
     private var selectionSection = NSView()
     private var arrowSection = NSView()
-    private var shadowSection = NSView()
-    private let arrowHeadControl = NSSegmentedControl(labels: ["Small", "Medium", "Large"], trackingMode: .selectOne,
-                                                      target: nil, action: nil)
-    private let shadowCheck = NSButton(checkboxWithTitle: "Drop shadow", target: nil, action: nil)
-    private let shadowSizeControl = NSSegmentedControl()
+    private var shadowSection: PanelSection!
+    private let arrowHeadControl = ThemedSegments(items: ["Small", "Medium", "Large"].map { .label($0) },
+                                                  cell: NSSize(width: 76, height: 24))
+    private let shadowCheck = ThemedCheckbox(title: "Drop shadow")
+    private var shadowSizeControl: ThemedSegments!
     private let shadowOpacitySlider = NSSlider(value: 50, minValue: 10, maxValue: 100, target: nil, action: nil)
     private let shadowOpacityLabel = NSTextField(labelWithString: "")
     private let shadowAngleDial = NSSlider(value: 135, minValue: 0, maxValue: 360, target: nil, action: nil)
     private let shadowAngleField = NSTextField()
-    private let shadowDirections = NSSegmentedControl()
+    private let shadowDirections = ThemedSegments(items: InspectorView.directionGlyphs.map { .label($0) },
+                                                  cell: NSSize(width: 27, height: 24),
+                                                  tips: InspectorView.directionAngles.map { "\(Int($0))°" })
     /// Quick directions, clockwise from right (image y-down).
     private static let directionAngles: [CGFloat] = [0, 45, 90, 135, 180, 225, 270, 315]
     private static let directionGlyphs = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"]
-    private var actionButtons: [InspectorAction: NSButton] = [:]
+    private var actionButtons: [InspectorAction: ThemedButton] = [:]
     static let panelWidth: CGFloat = 268
     private let contentWidth: CGFloat = 240
     private var hintLabel = NSTextField(wrappingLabelWithString: "")
@@ -180,21 +183,16 @@ final class InspectorView: NSView, NSComboBoxDelegate {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    // MARK: Building
-
-    private func header(_ text: String) -> NSTextField {
-        let l = NSTextField(labelWithString: text.uppercased())
-        l.font = .systemFont(ofSize: 10.5, weight: .semibold)
-        l.textColor = .secondaryLabelColor
-        return l
+    override func draw(_ dirtyRect: NSRect) {
+        Theme.panel.setFill()
+        dirtyRect.fill()
     }
 
-    private func section(_ title: String, _ views: [NSView], spacing: CGFloat = 7) -> NSStackView {
-        let s = NSStackView(views: [header(title)] + views)
-        s.orientation = .vertical
-        s.alignment = .leading
-        s.spacing = spacing
-        return s
+    // MARK: Building
+
+    /// A panel section; sections given a `fold` id can be folded and remember it.
+    private func section(_ title: String, _ views: [NSView], spacing: CGFloat = 7, fold: String? = nil) -> PanelSection {
+        PanelSection(title: title, views: views, spacing: spacing, width: contentWidth, foldID: fold)
     }
 
     private func lineImage(_ thickness: CGFloat) -> NSImage {
@@ -208,16 +206,12 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         return img
     }
 
-    private func configureWidthControl(_ c: NSSegmentedControl, thicknesses: [CGFloat], action: Selector) {
-        c.segmentCount = 5
-        c.trackingMode = .selectOne
-        for i in 0..<5 {
-            c.setImage(lineImage(thicknesses[i]), forSegment: i)
-            c.setWidth(46, forSegment: i)
-            c.setToolTip(["Thinnest", "Thin", "Medium", "Thick", "Thickest"][i], forSegment: i)
-        }
-        c.target = self
-        c.action = action
+    private func makeWidthControl(thicknesses: [CGFloat],
+                                  tips: [String] = ["Thinnest", "Thin", "Medium", "Thick", "Thickest"],
+                                  onSelect: @escaping (Int) -> Void) -> ThemedSegments {
+        let c = ThemedSegments(items: thicknesses.map { .image(lineImage($0)) }, cell: NSSize(width: 45, height: 24), tips: tips)
+        c.onSelect = onSelect
+        return c
     }
 
     private func build() {
@@ -237,42 +231,21 @@ final class InspectorView: NSView, NSComboBoxDelegate {
             row.spacing = 8
             actionRows.append(row)
         }
-        stack.addArrangedSubview(section("Actions", actionRows, spacing: 6))
+        stack.addArrangedSubview(section("Actions", actionRows, spacing: 7, fold: "actions"))
 
-        // Tools: three rows of four.
-        var rows: [NSView] = []
+        // Tools: one bar, three rows of four.
         let tools = Tool.allCases
-        for r in 0..<3 {
-            let seg = NSSegmentedControl()
-            seg.segmentCount = 4
-            seg.trackingMode = .selectOne
-            seg.segmentStyle = .texturedSquare
-            seg.controlSize = .large
-            for c in 0..<4 {
-                let t = tools[r * 4 + c]
-                if let img = t.image {
-                    seg.setImage(img, forSegment: c)
-                } else {
-                    seg.setLabel(t.shortLabel, forSegment: c)
-                }
-                seg.setToolTip(t.title, forSegment: c)
-                seg.setWidth(58, forSegment: c)
-            }
-            seg.tag = r
-            seg.target = self
-            seg.action = #selector(toolRowChanged(_:))
-            toolRows.append(seg)
-            rows.append(seg)
-        }
-        stack.addArrangedSubview(section("Tools", rows, spacing: 6))
+        toolGrid = ThemedSegments(items: tools.map { t in t.image.map { .image($0) } ?? .label(t.shortLabel) },
+                                  columns: 4, cell: NSSize(width: 54, height: 34), gap: 4, pad: 5,
+                                  radius: 10, selectedRadius: Theme.buttonRadius, tips: tools.map { $0.title })
+        toolGrid.onSelect = { [weak self] i in self?.toolPicked(i) }
+        stack.addArrangedSubview(section("Tools", [toolGrid], fold: "tools"))
 
-        configureWidthControl(widthControl, thicknesses: [1, 2, 3.5, 5.5, 8], action: #selector(widthChanged(_:)))
+        widthControl = makeWidthControl(thicknesses: [1, 2, 3.5, 5.5, 8]) { [weak self] i in self?.widthPicked(i) }
         widthSection = section("Thickness", [widthControl])
         stack.addArrangedSubview(widthSection)
 
-        arrowHeadControl.target = self
-        arrowHeadControl.action = #selector(arrowHeadChanged(_:))
-        for i in 0..<3 { arrowHeadControl.setWidth(74, forSegment: i) }
+        arrowHeadControl.onSelect = { [weak self] i in self?.arrowHeadPicked(i) }
         arrowSection = section("Arrow head", [arrowHeadControl])
         stack.addArrangedSubview(arrowSection)
 
@@ -315,19 +288,20 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         outlineCustomLabel.font = .systemFont(ofSize: 12)
         let outlineCustomRow = NSStackView(views: [outlineCustomLabel, outlineWell])
         outlineCustomRow.spacing = 8
-        configureWidthControl(outlineWidthControl, thicknesses: [1, 2, 3, 4.5, 6.5], action: #selector(outlineWidthChanged(_:)))
+        outlineWidthControl = makeWidthControl(thicknesses: [1, 2, 3, 4.5, 6.5]) { [weak self] i in self?.outlineWidthPicked(i) }
         outlineSection = section("Outline", [outlineCheck, outlineGrid, outlineCustomRow, outlineWidthControl])
         stack.addArrangedSubview(outlineSection)
 
         shadowCheck.target = self
         shadowCheck.action = #selector(shadowChanged(_:))
-        configureWidthControl(shadowSizeControl, thicknesses: [1, 2, 3.5, 5.5, 8], action: #selector(shadowChanged(_:)))
-        for i in 0..<5 {
-            shadowSizeControl.setToolTip(["Tight", "Small", "Medium", "Large", "Very soft and far"][i], forSegment: i)
+        shadowSizeControl = makeWidthControl(thicknesses: [1, 2, 3.5, 5.5, 8],
+                                             tips: ["Tight", "Small", "Medium", "Large", "Very soft and far"]) { [weak self] i in
+            self?.shadowSizePicked(i)
         }
         shadowOpacitySlider.target = self
         shadowOpacitySlider.action = #selector(shadowChanged(_:))
         shadowOpacitySlider.isContinuous = true
+        shadowOpacitySlider.trackFillColor = Theme.green
         shadowOpacitySlider.widthAnchor.constraint(equalToConstant: 150).isActive = true
         shadowOpacityLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
         let sizeLbl = NSTextField(labelWithString: "Size / softness:")
@@ -353,16 +327,9 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         let angleRow = NSStackView(views: [NSTextField(labelWithString: "Angle:"), shadowAngleDial, shadowAngleField,
                                            NSTextField(labelWithString: "°")])
         angleRow.spacing = 6
-        shadowDirections.segmentCount = 8
-        shadowDirections.trackingMode = .selectOne
-        for (i, g) in InspectorView.directionGlyphs.enumerated() {
-            shadowDirections.setLabel(g, forSegment: i)
-            shadowDirections.setWidth(25, forSegment: i)
-            shadowDirections.setToolTip("\(Int(InspectorView.directionAngles[i]))°", forSegment: i)
-        }
-        shadowDirections.target = self
-        shadowDirections.action = #selector(shadowDirectionPicked(_:))
-        shadowSection = section("Drop shadow", [shadowCheck, sizeLbl, shadowSizeControl, opacityRow, angleRow, shadowDirections])
+        shadowDirections.onSelect = { [weak self] i in self?.setShadowAngle(InspectorView.directionAngles[i]) }
+        shadowSection = section("Drop shadow", [shadowCheck, sizeLbl, shadowSizeControl, opacityRow, angleRow, shadowDirections],
+                                fold: "shadow")
         stack.addArrangedSubview(shadowSection)
 
         fontPopup.addItems(withTitles: NSFontManager.shared.availableFontFamilies.sorted())
@@ -390,6 +357,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         pixelSlider.target = self
         pixelSlider.action = #selector(pixelChanged(_:))
         pixelSlider.isContinuous = true
+        pixelSlider.trackFillColor = Theme.green
         pixelSlider.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
         pixelLabel.font = .systemFont(ofSize: 12)
         let pixelTip = NSTextField(wrappingLabelWithString: "Drag over the area to hide. Larger blocks = stronger pixelation.")
@@ -403,17 +371,16 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         cropTip.font = .systemFont(ofSize: 11)
         cropTip.textColor = .secondaryLabelColor
         cropTip.preferredMaxLayoutWidth = contentWidth
-        let apply = NSButton(title: "Apply Crop", target: self, action: #selector(applyCrop(_:)))
-        apply.keyEquivalent = ""
-        apply.bezelColor = .controlAccentColor
-        let cancel = NSButton(title: "Cancel", target: self, action: #selector(cancelCrop(_:)))
+        let apply = ThemedButton(title: "Apply Crop", symbol: "checkmark", target: self, action: #selector(applyCrop(_:)))
+        let cancel = ThemedButton(title: "Cancel", target: self, action: #selector(cancelCrop(_:)))
         let cropButtons = NSStackView(views: [apply, cancel])
         cropButtons.spacing = 8
         cropSection = section("Crop", [cropTip, cropButtons])
         stack.addArrangedSubview(cropSection)
 
-        let del = NSButton(title: "Delete", target: self, action: #selector(deleteSelection(_:)))
-        let front = NSButton(title: "Bring to Front", target: self, action: #selector(bringToFront(_:)))
+        let del = ThemedButton(title: "Delete", symbol: "trash", target: self, action: #selector(deleteSelection(_:)))
+        let front = ThemedButton(title: "Bring to Front", symbol: "square.3.layers.3d.top.filled", target: self,
+                                 action: #selector(bringToFront(_:)))
         let selButtons = NSStackView(views: [del, front])
         selButtons.spacing = 8
         let selTip = NSTextField(wrappingLabelWithString: "Drag to move, drag the handles to resize. Changing colour or thickness applies to the selected item. ⌘-click selects with any tool.")
@@ -460,10 +427,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
 
     func setTool(_ t: Tool) {
         tool = t
-        for (r, seg) in toolRows.enumerated() {
-            let idx = t.rawValue - r * 4
-            seg.selectedSegment = (0..<4).contains(idx) ? idx : -1
-        }
+        toolGrid.selectedSegment = t.rawValue
     }
 
     func reflect(_ a: Annotation) {
@@ -517,6 +481,12 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         shadowAngleDial.doubleValue = Double((a + 90).truncatingRemainder(dividingBy: 360))
         shadowAngleField.integerValue = Int(a.rounded())
         shadowDirections.selectedSegment = InspectorView.directionAngles.firstIndex(of: a.rounded()) ?? -1
+        updateShadowSummary()
+    }
+
+    /// Shown next to the Drop shadow header, so the setting is visible when the section is folded.
+    private func updateShadowSummary() {
+        shadowSection?.header.summary.stringValue = style.shadowEnabled ? "On · \(Int(style.shadowAngle.rounded()))°" : "Off"
     }
 
     private func setShadowAngle(_ degrees: CGFloat) {
@@ -535,32 +505,17 @@ final class InspectorView: NSView, NSComboBoxDelegate {
 
     @objc private func shadowAngleFieldChanged(_ sender: NSTextField) { setShadowAngle(CGFloat(sender.integerValue)) }
 
-    @objc private func shadowDirectionPicked(_ sender: NSSegmentedControl) {
-        guard sender.selectedSegment >= 0 else { return }
-        setShadowAngle(InspectorView.directionAngles[sender.selectedSegment])
-    }
+
 
     func setUndoState(canUndo: Bool, canRedo: Bool) {
         actionButtons[.undo]?.isEnabled = canUndo
         actionButtons[.redo]?.isEnabled = canRedo
     }
 
-    private func makeActionButton(_ a: InspectorAction, width: CGFloat) -> NSButton {
-        let b = NSButton(title: a.title, target: self, action: #selector(actionPressed(_:)))
-        if let img = NSImage(systemSymbolName: a.symbol, accessibilityDescription: a.title) {
-            b.image = img
-            b.imagePosition = .imageLeading
-        }
-        b.bezelStyle = .rounded
-        b.controlSize = .large
+    private func makeActionButton(_ a: InspectorAction, width: CGFloat) -> ThemedButton {
+        let b = ThemedButton(title: a.title, symbol: a.symbol, target: self, action: #selector(actionPressed(_:)))
         b.tag = a.rawValue
         b.toolTip = a.tip
-        if a == .save {
-            b.keyEquivalent = ""
-            b.bezelColor = .controlAccentColor
-            b.contentTintColor = .white
-        }
-        b.translatesAutoresizingMaskIntoConstraints = false
         b.widthAnchor.constraint(equalToConstant: width).isActive = true
         actionButtons[a] = b
         return b
@@ -570,22 +525,27 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         if let a = InspectorAction(rawValue: sender.tag) { delegate?.inspector(self, perform: a) }
     }
 
-    @objc private func arrowHeadChanged(_ sender: NSSegmentedControl) {
-        style.arrowHead = max(0, sender.selectedSegment)
+    private func arrowHeadPicked(_ i: Int) {
+        style.arrowHead = i
         delegate?.inspector(self, didChange: .arrowHead)
     }
 
+    private func shadowSizePicked(_ i: Int) {
+        style.shadowLevel = i
+        if !style.shadowEnabled { style.shadowEnabled = true; shadowCheck.state = .on }
+        updateShadowSummary()
+        delegate?.inspector(self, didChange: .shadow)
+    }
+
     @objc private func shadowChanged(_ sender: Any?) {
-        if let c = sender as? NSSegmentedControl, c === shadowSizeControl {
-            style.shadowLevel = max(0, c.selectedSegment)
-            if !style.shadowEnabled { style.shadowEnabled = true; shadowCheck.state = .on }
-        } else if let sl = sender as? NSSlider, sl === shadowOpacitySlider {
+        if let sl = sender as? NSSlider, sl === shadowOpacitySlider {
             style.shadowOpacity = CGFloat(sl.doubleValue.rounded() / 100)
             if !style.shadowEnabled { style.shadowEnabled = true; shadowCheck.state = .on }
         } else {
             style.shadowEnabled = shadowCheck.state == .on
         }
         shadowOpacityLabel.stringValue = "\(Int((style.shadowOpacity * 100).rounded()))%"
+        updateShadowSummary()
         delegate?.inspector(self, didChange: .shadow)
     }
 
@@ -627,15 +587,14 @@ final class InspectorView: NSView, NSComboBoxDelegate {
 
     // MARK: Actions
 
-    @objc private func toolRowChanged(_ sender: NSSegmentedControl) {
-        let idx = sender.tag * 4 + sender.selectedSegment
+    private func toolPicked(_ idx: Int) {
         guard let t = Tool(rawValue: idx) else { return }
         setTool(t)
         delegate?.inspector(self, didSelect: t)
     }
 
-    @objc private func widthChanged(_ sender: NSSegmentedControl) {
-        style.widthLevel = max(0, sender.selectedSegment)
+    private func widthPicked(_ i: Int) {
+        style.widthLevel = i
         delegate?.inspector(self, didChange: .width)
     }
 
@@ -656,8 +615,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         delegate?.inspector(self, didChange: .outlineColor)
     }
 
-    @objc private func outlineWidthChanged(_ sender: NSSegmentedControl) {
-        style.outlineLevel = max(0, sender.selectedSegment)
+    private func outlineWidthPicked(_ i: Int) {
+        style.outlineLevel = i
         if !style.outlineEnabled {
             style.outlineEnabled = true
             outlineCheck.state = .on

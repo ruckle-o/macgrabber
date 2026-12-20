@@ -26,6 +26,7 @@
 - Global shortcuts that work in any app (see below)
 
 **Edit** — everything stays movable, resizable and re-colourable until you save
+- A dark editor with green controls; the Actions, Tools and Drop shadow sections fold away and stay folded
 - Freehand pen and straight lines
 - Freehand and straight highlighter
 - Rectangles, rounded rectangles and circles/ellipses (outlines)
@@ -138,6 +139,7 @@ Sources/
   TextRecognition.swift        OCR and the recognised-text window
   Settings.swift               Settings window, Quick Save naming, shortcut recorder
   Watermark.swift              The optional corner watermark
+  Theme.swift                  Dark theme colours, green buttons, option bars and folding sections
   HotKeys.swift                Global shortcuts (Carbon, no Accessibility permission needed)
   Utilities.swift              Shared helpers
 Sources/About.swift            The About window with the logotype

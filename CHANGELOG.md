@@ -2,6 +2,14 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.4.0] — 2026-12-20
+
+### Changed
+- MacGrabber always uses dark mode, whatever the Mac is set to.
+- New editor look: near-black panel, green softly rounded buttons, and tool and option bars where the chosen item is outlined in green.
+- The Actions, Tools and Drop shadow sections can be folded; MacGrabber remembers which are folded. A folded Drop shadow section shows its state, such as "On · 45°".
+- Selection handles and the window-picking highlight are green.
+
 ## [1.3.0] — 2026-12-18
 
 ### Added

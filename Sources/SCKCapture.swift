@@ -299,10 +299,10 @@ private final class OverlayView: NSView {
 
         if let h = hole {
             if owner.mode == .window {
-                ctx.setFillColor(NSColor.controlAccentColor.withAlphaComponent(0.18).cgColor)
+                ctx.setFillColor(Theme.green.withAlphaComponent(0.18).cgColor)
                 ctx.fill(h)
             }
-            ctx.setStrokeColor(owner.mode == .window ? NSColor.controlAccentColor.cgColor : NSColor.white.cgColor)
+            ctx.setStrokeColor(owner.mode == .window ? Theme.green.cgColor : NSColor.white.cgColor)
             ctx.setLineWidth(owner.mode == .window ? 3 : 1)
             ctx.stroke(h.insetBy(dx: 0.5, dy: 0.5))
             if owner.mode == .region {
