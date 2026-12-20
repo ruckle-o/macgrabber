@@ -2,6 +2,11 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.4.1] — 2026-12-20
+
+### Changed
+- The Settings window uses the same green buttons and checkboxes as the editor, on the same near-black background. The shortcut field gets a green outline while it waits for a key combination.
+
 ## [1.4.0] — 2026-12-20
 
 ### Changed

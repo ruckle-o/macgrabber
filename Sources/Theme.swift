@@ -138,6 +138,8 @@ final class ThemedCheckbox: NSButton {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    override var isEnabled: Bool { didSet { needsDisplay = true } }
+
     private var font12: NSFont { .systemFont(ofSize: 12.5) }
 
     override var intrinsicContentSize: NSSize {
@@ -149,7 +151,7 @@ final class ThemedCheckbox: NSButton {
         let box = NSRect(x: 1, y: (bounds.height - 15) / 2, width: 15, height: 15)
         let p = NSBezierPath(roundedRect: box, xRadius: 4, yRadius: 4)
         if state == .on {
-            Theme.green.setFill()
+            (isEnabled ? Theme.green : Theme.disabledInk).setFill()
             p.fill()
             let check = NSBezierPath()
             // Buttons draw top-down (flipped), so "down" is +y here.

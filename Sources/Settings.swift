@@ -210,16 +210,34 @@ final class ShortcutField: NSButton {
     var shortcut: Shortcut? { didSet { refresh() } }
     var onChange: ((Shortcut?) -> Void)?
     var validate: ((Shortcut) -> String?)?   // returns an error message to reject
-    private var recording = false { didSet { refresh() } }
+    private var recording = false { didSet { refresh(); needsDisplay = true } }
 
     init() {
         super.init(frame: .zero)
-        bezelStyle = .rounded
+        isBordered = false
         setButtonType(.momentaryPushIn)
+        focusRingType = .none
         target = self
         action = #selector(startRecording)
         widthAnchor.constraint(equalToConstant: 160).isActive = true
+        heightAnchor.constraint(equalToConstant: 26).isActive = true
         refresh()
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let p = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), xRadius: Theme.buttonRadius, yRadius: Theme.buttonRadius)
+        p.lineWidth = 1.5
+        (recording ? Theme.greenTint : Theme.well).setFill()
+        (recording ? Theme.green : Theme.line).setStroke()
+        p.fill()
+        p.stroke()
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 13, weight: shortcut == nil && !recording ? .regular : .semibold),
+            .foregroundColor: recording ? Theme.green : (shortcut == nil ? Theme.muted : Theme.ink),
+        ]
+        let t = NSAttributedString(string: title, attributes: attrs)
+        let sz = t.size()
+        t.draw(at: NSPoint(x: (bounds.width - sz.width) / 2, y: (bounds.height - sz.height) / 2))
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -292,14 +310,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let modePopup = NSPopUpButton()
     private let shortcutField = ShortcutField()
     private let shortcutStatus = NSTextField(wrappingLabelWithString: "")
-    private let soundCheck = NSButton(checkboxWithTitle: "Play a sound when a capture is saved", target: nil, action: nil)
+    private let soundCheck = ThemedCheckbox(title: "Play a sound when a capture is saved")
     private let exampleLabel = NSTextField(labelWithString: "")
 
-    private let wmCheck = NSButton(checkboxWithTitle: "Stamp every capture with a watermark", target: nil, action: nil)
+    private let wmCheck = ThemedCheckbox(title: "Stamp every capture with a watermark")
     private let wmPreview = NSImageView()
     private let wmInfo = NSTextField(labelWithString: "")
-    private let wmChoose = NSButton(title: "Choose Image…", target: nil, action: nil)
-    private let wmRemove = NSButton(title: "Remove", target: nil, action: nil)
+    private let wmChoose = ThemedButton(title: "Choose Image…", symbol: "photo", height: 26, target: nil, action: nil)
+    private let wmRemove = ThemedButton(title: "Remove", symbol: "trash", height: 26, target: nil, action: nil)
     private var wmCornerChecks: [NSButton] = []
     private let wmPadding = NSTextField()
     private let wmStepper = NSStepper()
@@ -315,6 +333,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 360),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
         window.title = "MacGrabber Settings"
+        window.backgroundColor = Theme.panel
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
@@ -342,9 +361,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private func build() {
         folderLabel.pathStyle = .standard
         folderLabel.isEditable = false
-        folderLabel.widthAnchor.constraint(equalToConstant: 260).isActive = true
-        let choose = NSButton(title: "Choose…", target: self, action: #selector(chooseFolder(_:)))
-        let reveal = NSButton(title: "Show", target: self, action: #selector(revealFolder(_:)))
+        folderLabel.widthAnchor.constraint(equalToConstant: 215).isActive = true
+        let choose = ThemedButton(title: "Choose…", symbol: "folder", height: 26, target: self, action: #selector(chooseFolder(_:)))
+        let reveal = ThemedButton(title: "Show", height: 26, target: self, action: #selector(revealFolder(_:)))
         let folderRow = NSStackView(views: [folderLabel, choose, reveal])
         folderRow.spacing = 6
 
@@ -354,6 +373,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         qualitySlider.target = self
         qualitySlider.action = #selector(qualityChanged(_:))
         qualitySlider.isContinuous = true
+        qualitySlider.trackFillColor = Theme.green
         qualitySlider.widthAnchor.constraint(equalToConstant: 200).isActive = true
         qualityLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
         let qualityRow = NSStackView(views: [qualitySlider, qualityLabel])
@@ -368,8 +388,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 ? "\(s.display) is already one of MacGrabber's capture shortcuts. Please choose another combination."
                 : nil
         }
-        let clear = NSButton(title: "Turn Off", target: self, action: #selector(clearShortcut(_:)))
-        let reset = NSButton(title: "Default", target: self, action: #selector(resetShortcut(_:)))
+        let clear = ThemedButton(title: "Turn Off", height: 26, target: self, action: #selector(clearShortcut(_:)))
+        let reset = ThemedButton(title: "Default", height: 26, target: self, action: #selector(resetShortcut(_:)))
         let shortcutRow = NSStackView(views: [shortcutField, clear, reset])
         shortcutRow.spacing = 6
         shortcutStatus.font = .systemFont(ofSize: 11)
@@ -410,7 +430,9 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         wmImageRow.alignment = .centerY
 
         for (corner, title) in Watermark.Corners.all {
-            let b = NSButton(checkboxWithTitle: title, target: self, action: #selector(cornersChanged(_:)))
+            let b = ThemedCheckbox(title: title)
+            b.target = self
+            b.action = #selector(cornersChanged(_:))
             b.tag = corner.rawValue
             wmCornerChecks.append(b)
         }
