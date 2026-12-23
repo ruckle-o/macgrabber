@@ -70,7 +70,7 @@ final class ThemedButton: NSButton {
     private var hovering = false { didSet { needsDisplay = true } }
     private let height: CGFloat
 
-    init(title: String, symbol: String? = nil, height: CGFloat = 30, target: AnyObject?, action: Selector?) {
+    init(title: String, symbol: String? = nil, height: CGFloat = 36, target: AnyObject?, action: Selector?) {
         self.height = height
         super.init(frame: .zero)
         self.title = title
@@ -89,6 +89,9 @@ final class ThemedButton: NSButton {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var isEnabled: Bool { didSet { needsDisplay = true } }
+
+    /// AppKit's own insets depend on the icon, which gave every button a slightly different height.
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsetsZero }
 
     override var intrinsicContentSize: NSSize {
         let w = NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold)]).size().width

@@ -3,7 +3,7 @@ import AppKit
 // MARK: - Tools & presets
 
 enum Tool: Int, CaseIterable {
-    case select, pen, line, highlighter, highlightLine, rectangle, roundedRect, ellipse, arrow, text, pixelate, crop, spotlight, bullet
+    case select, pen, line, highlighter, highlightLine, rectangle, roundedRect, ellipse, arrow, text, pixelate, spotlight, bullet, crop
 
     var title: String {
         switch self {

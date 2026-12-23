@@ -2,6 +2,14 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.6.1] — 2026-12-23
+
+### Changed
+- Crop and Resize now sit together at the end of the Tools section, and are no longer in the Actions section.
+
+### Fixed
+- The green buttons are all the same height, with even gaps between them.
+
 ## [1.6.0] — 2026-12-23
 
 ### Added

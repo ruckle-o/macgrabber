@@ -322,8 +322,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let wmCheck = ThemedCheckbox(title: "Stamp every capture with a watermark")
     private let wmPreview = NSImageView()
     private let wmInfo = NSTextField(labelWithString: "")
-    private let wmChoose = ThemedButton(title: "Choose Image…", symbol: "photo", height: 26, target: nil, action: nil)
-    private let wmRemove = ThemedButton(title: "Remove", symbol: "trash", height: 26, target: nil, action: nil)
+    private let wmChoose = ThemedButton(title: "Choose Image…", symbol: "photo", height: 30, target: nil, action: nil)
+    private let wmRemove = ThemedButton(title: "Remove", symbol: "trash", height: 30, target: nil, action: nil)
     private var wmCornerChecks: [NSButton] = []
     private let wmPadding = NSTextField()
     private let wmStepper = NSStepper()
@@ -372,8 +372,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         folderLabel.pathStyle = .standard
         folderLabel.isEditable = false
         folderLabel.widthAnchor.constraint(equalToConstant: 215).isActive = true
-        let choose = ThemedButton(title: "Choose…", symbol: "folder", height: 26, target: self, action: #selector(chooseFolder(_:)))
-        let reveal = ThemedButton(title: "Show", height: 26, target: self, action: #selector(revealFolder(_:)))
+        let choose = ThemedButton(title: "Choose…", symbol: "folder", height: 30, target: self, action: #selector(chooseFolder(_:)))
+        let reveal = ThemedButton(title: "Show", height: 30, target: self, action: #selector(revealFolder(_:)))
         let folderRow = NSStackView(views: [folderLabel, choose, reveal])
         folderRow.spacing = 6
 
@@ -398,8 +398,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 ? "\(s.display) is already one of MacGrabber's capture shortcuts. Please choose another combination."
                 : nil
         }
-        let clear = ThemedButton(title: "Turn Off", height: 26, target: self, action: #selector(clearShortcut(_:)))
-        let reset = ThemedButton(title: "Default", height: 26, target: self, action: #selector(resetShortcut(_:)))
+        let clear = ThemedButton(title: "Turn Off", height: 30, target: self, action: #selector(clearShortcut(_:)))
+        let reset = ThemedButton(title: "Default", height: 30, target: self, action: #selector(resetShortcut(_:)))
         let shortcutRow = NSStackView(views: [shortcutField, clear, reset])
         shortcutRow.spacing = 6
         shortcutStatus.font = .systemFont(ofSize: 11)

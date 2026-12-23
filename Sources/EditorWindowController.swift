@@ -142,9 +142,12 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
     @objc func resizeImage(_ sender: Any?) {
         guard let window = window else { return }
         canvas.commitTextEditing()
-        ResizePanel(original: canvas.imageSize).run(on: window) { [weak self] size in
+        inspector.setResizing(true)
+        ResizePanel(original: canvas.imageSize).run(on: window, onClose: { [weak self] in
+            self?.inspector.setResizing(false)
+        }, completion: { [weak self] size in
             self?.canvas.resizeImage(to: size)
-        }
+        })
     }
 
     @objc func cropTool(_ sender: Any?) { select(tool: .crop) }
@@ -225,7 +228,6 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
         switch action {
         case .undo: canvas.undo(nil)
         case .redo: canvas.redo(nil)
-        case .crop: cropTool(nil)
         case .resize: resizeImage(nil)
         case .fit: zoomToFit()
         case .ocr: extractText(nil)
@@ -290,7 +292,7 @@ final class ResizePanel: NSObject, NSTextFieldDelegate {
         super.init()
     }
 
-    func run(on window: NSWindow, completion: @escaping (CGSize) -> Void) {
+    func run(on window: NSWindow, onClose: @escaping () -> Void, completion: @escaping (CGSize) -> Void) {
         widthField.integerValue = Int(original.width)
         heightField.integerValue = Int(original.height)
         widthField.delegate = self
@@ -321,6 +323,7 @@ final class ResizePanel: NSObject, NSTextFieldDelegate {
         alert.addButton(withTitle: "Resize")
         alert.addButton(withTitle: "Cancel")
         alert.beginSheetModal(for: window) { resp in
+            onClose()
             guard resp == .alertFirstButtonReturn else { return }
             let w = max(1, self.widthField.integerValue), h = max(1, self.heightField.integerValue)
             guard w <= 20000, h <= 20000 else { NSSound.beep(); return }

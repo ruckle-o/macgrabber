@@ -12,13 +12,12 @@ protocol InspectorDelegate: AnyObject {
 
 /// Whole-image commands shown as buttons at the top of the panel.
 enum InspectorAction: Int, CaseIterable {
-    case undo, redo, crop, resize, fit, ocr, copy, print, save
+    case undo, redo, resize, fit, ocr, copy, print, save
 
     var title: String {
         switch self {
         case .undo: return "Undo"
         case .redo: return "Redo"
-        case .crop: return "Crop"
         case .resize: return "Resize"
         case .fit: return "Fit"
         case .ocr: return "Extract Text"
@@ -32,7 +31,6 @@ enum InspectorAction: Int, CaseIterable {
         switch self {
         case .undo: return "arrow.uturn.backward"
         case .redo: return "arrow.uturn.forward"
-        case .crop: return "crop"
         case .resize: return "arrow.up.left.and.arrow.down.right"
         case .fit: return "arrow.up.left.and.down.right.magnifyingglass"
         case .ocr: return "text.viewfinder"
@@ -46,7 +44,6 @@ enum InspectorAction: Int, CaseIterable {
         switch self {
         case .undo: return "Undo (⌘Z)"
         case .redo: return "Redo (⇧⌘Z)"
-        case .crop: return "Crop the image (C, or ⌘K)"
         case .resize: return "Resize the whole image (⌥⌘I)"
         case .fit: return "Zoom to fit the window (⌘0)"
         case .ocr: return "Recognise text in the image (⇧⌘T)"
@@ -239,7 +236,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
 
         // Actions: whole-image commands, two per row, Save As full width.
         var actionRows: [NSView] = []
-        let pairs: [[InspectorAction]] = [[.undo, .redo], [.crop, .resize], [.fit, .ocr], [.copy, .print], [.save]]
+        let pairs: [[InspectorAction]] = [[.undo, .redo], [.fit, .ocr], [.copy, .print], [.save]]
         for pair in pairs {
             let buttons = pair.map { makeActionButton($0, width: pair.count == 1 ? contentWidth : (contentWidth - 8) / 2) }
             let row = NSStackView(views: buttons)
@@ -248,11 +245,14 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         }
         stack.addArrangedSubview(section("Actions", actionRows, spacing: 7, fold: "actions"))
 
-        // Tools: one bar, four per row.
+        // Tools: one bar, four per row. Resize comes last; it opens a dialog rather than being a drawing tool.
         let tools = Tool.allCases
-        toolGrid = ThemedSegments(items: tools.map { t in t.image.map { .image($0) } ?? .label(t.shortLabel) },
+        let resizeIcon = NSImage(systemSymbolName: InspectorAction.resize.symbol, accessibilityDescription: "Resize")?
+            .withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
+        toolGrid = ThemedSegments(items: tools.map { t in t.image.map { .image($0) } ?? .label(t.shortLabel) }
+                                      + [resizeIcon.map { .image($0) } ?? .label("Resize")],
                                   columns: 4, cell: NSSize(width: 54, height: 34), gap: 4, pad: 5,
-                                  radius: 10, selectedRadius: Theme.buttonRadius, tips: tools.map { $0.title })
+                                  radius: 10, selectedRadius: Theme.buttonRadius, tips: tools.map { $0.title } + [InspectorAction.resize.tip])
         toolGrid.onSelect = { [weak self] i in self?.toolPicked(i) }
         toolName.font = .systemFont(ofSize: 13, weight: .semibold)
         toolName.textColor = Theme.green
@@ -509,6 +509,12 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         toolName.stringValue = t.name
     }
 
+    /// Marks Resize while its dialog is open, then goes back to the current tool.
+    func setResizing(_ on: Bool) {
+        toolGrid.selectedSegment = on ? Tool.allCases.count : tool.rawValue
+        toolName.stringValue = on ? "Resize" : tool.name
+    }
+
     func reflect(_ a: Annotation) {
         if a.usesColor { style.color = a.color }
         if a.usesWidth { style.widthLevel = a.widthLevel }
@@ -759,7 +765,11 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     // MARK: Actions
 
     private func toolPicked(_ idx: Int) {
-        guard let t = Tool(rawValue: idx) else { return }
+        guard let t = Tool(rawValue: idx) else {
+            setResizing(false)   // the editor marks Resize for as long as its dialog is open
+            delegate?.inspector(self, perform: .resize)
+            return
+        }
         setTool(t)
         delegate?.inspector(self, didSelect: t)
     }
