@@ -122,6 +122,7 @@ Open from the menu-bar icon › **Settings…** (or ⌘, in the editor) to set u
 - **Quick Save**: the folder, file format, quality, what to capture and the shortcut.
 - **Watermark**: a PNG or GIF (transparency is kept) stamped in one or more corners of every capture, a set number of pixels from the edges. Images larger than 200 × 200 pixels are scaled down to fit. The watermark shows in the editor and is included when you save, copy or print, and in Quick Save files; it is left out of text recognition. Images you open from a file or the clipboard are not stamped.
 - **Menu bar icon**: the colour MG logo, or a simple one-colour symbol.
+- **Updates**: check GitHub for a new version at launch and every 24 hours (on by default). A new version appears in the menu bar menu with a download link; nothing is installed automatically.
 
 ## Project layout
 
@@ -138,6 +139,7 @@ Sources/
   Exporter.swift               Save, copy and print
   TextRecognition.swift        OCR and the recognised-text window
   Settings.swift               Settings window, Quick Save naming, shortcut recorder
+  UpdateChecker.swift          The daily check for a newer GitHub release
   Watermark.swift              The optional corner watermark
   Theme.swift                  Dark theme colours, green buttons, option bars and folding sections
   HotKeys.swift                Global shortcuts (Carbon, no Accessibility permission needed)
@@ -159,7 +161,7 @@ INSTALL.txt                    End-user install guide (copied into the DMG)
 
 ## Privacy
 
-MacGrabber has no network code. Captures, edits and recognised text stay on your Mac.
+Captures, edits and recognised text stay on your Mac. The only network request MacGrabber makes is the update check: at launch and every 24 hours it asks GitHub's public API for the latest release number. No captures or personal data are sent, though GitHub sees your IP address, as with any web request. Switch it off in Settings › General.
 
 ## Author
 

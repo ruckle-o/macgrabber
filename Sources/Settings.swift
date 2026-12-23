@@ -126,6 +126,12 @@ enum Settings {
         set { d.set(newValue, forKey: "watermarkPadding") }
     }
 
+    /// Ask GitHub for a newer release at launch and every 24 hours.
+    static var checkForUpdates: Bool {
+        get { d.object(forKey: "checkForUpdates") as? Bool ?? true }
+        set { d.set(newValue, forKey: "checkForUpdates") }
+    }
+
     /// true = the colour MG logo in the menu bar; false = the plain one-colour symbol.
     static var colourMenuBarIcon: Bool {
         get { d.object(forKey: "colourMenuBarIcon") as? Bool ?? true }
@@ -322,6 +328,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let wmPadding = NSTextField()
     private let wmStepper = NSStepper()
     private let iconPopup = NSPopUpButton()
+    private let updateCheck = ThemedCheckbox(title: "Check for new versions every 24 hours")
+
+    /// Called when update checking is switched on or off.
+    var onUpdateCheckChange: (() -> Void)?
 
     /// Called when the menu bar icon style changes.
     var onMenuBarIconChange: (() -> Void)?
@@ -482,7 +492,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         iconPopup.action = #selector(iconStyleChanged(_:))
         let genHeader = NSTextField(labelWithString: "General")
         genHeader.font = .boldSystemFont(ofSize: 13)
-        let genGrid = NSGridView(views: [[label("Menu bar icon:"), iconPopup]])
+        updateCheck.target = self
+        updateCheck.action = #selector(updateCheckToggled(_:))
+        let genGrid = NSGridView(views: [
+            [label("Menu bar icon:"), iconPopup],
+            [label("Updates:"), updateCheck],
+            [NSGridCell.emptyContentView, note("Asks GitHub for the latest release. A new version appears in the menu bar menu with a download link; nothing is installed automatically.")],
+        ])
+        genGrid.rowSpacing = 10
         genGrid.column(at: 0).xPlacement = .trailing
         genGrid.rowAlignment = .firstBaseline
         genGrid.columnSpacing = 10
@@ -545,6 +562,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         wmPadding.integerValue = Settings.watermarkPadding
         wmStepper.integerValue = Settings.watermarkPadding
         iconPopup.selectItem(at: Settings.colourMenuBarIcon ? 0 : 1)
+        updateCheck.state = Settings.checkForUpdates ? .on : .off
         refreshWatermark()
         refresh()
     }
@@ -696,6 +714,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     @objc private func paddingStepped(_ sender: Any?) {
         Settings.watermarkPadding = wmStepper.integerValue
         wmPadding.integerValue = wmStepper.integerValue
+    }
+
+    @objc private func updateCheckToggled(_ sender: Any?) {
+        Settings.checkForUpdates = updateCheck.state == .on
+        onUpdateCheckChange?()
     }
 
     @objc private func iconStyleChanged(_ sender: Any?) {

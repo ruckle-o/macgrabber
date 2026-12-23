@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_NAME="MacGrabber"
-VERSION="1.4.1"
+VERSION="1.5.0"
 MIN_MACOS="13.0"
 BUILD="build"
 APP="$BUILD/$APP_NAME.app"

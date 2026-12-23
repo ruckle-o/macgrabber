@@ -2,6 +2,12 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.5.0] — 2026-12-23
+
+### Added
+- MacGrabber checks GitHub for a new version at launch and every 24 hours. When there is one, the menu bar menu shows its version number and a download link. Nothing is installed automatically, and failed checks are silent.
+- Setting to switch the check off (Settings › General › Updates).
+
 ## [1.4.1] — 2026-12-20
 
 ### Changed

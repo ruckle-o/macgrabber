@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var quickSaveHotKey: UInt32?
     private var settingsController: SettingsWindowController?
     private var aboutController: AboutWindowController?
+    private let updateChecker = UpdateChecker()
 
     private let hotKeyMods = cmdKey | optionKey | controlKey
 
@@ -25,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupStatusItem()
         registerHotKeys()
         registerQuickSaveShortcut()
+        updateChecker.applySetting()
         // Ask macOS for Screen Recording only on the very first launch. Asking again on every
         // launch just re-opens the system prompt in a loop.
         let defaults = UserDefaults.standard
@@ -89,6 +91,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if countdownTimer != nil {
             add(m, "Cancel Timer (\(countdownRemaining)s left)", #selector(cancelCountdown(_:)), symbol: "xmark.circle")
+            m.addItem(.separator())
+        }
+
+        if let r = updateChecker.available {
+            header(m, "New version available: \(r.version)")
+            add(m, "Download MacGrabber \(r.version)…", #selector(downloadUpdate(_:)), symbol: "arrow.down.circle")
             m.addItem(.separator())
         }
 
@@ -372,11 +380,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.open(url)
     }
 
+    /// Opens the download link in the browser; nothing is installed automatically.
+    @objc func downloadUpdate(_ sender: Any?) {
+        if let r = updateChecker.available { NSWorkspace.shared.open(r.downloadURL) }
+    }
+
     @objc func showSettings(_ sender: Any?) {
         if settingsController == nil {
             let sc = SettingsWindowController()
             sc.onShortcutChange = { [weak self] _ in self?.registerQuickSaveShortcut() ?? false }
             sc.onMenuBarIconChange = { [weak self] in self?.updateStatusIcon() }
+            sc.onUpdateCheckChange = { [weak self] in self?.updateChecker.applySetting() }
             settingsController = sc
         }
         guard let sc = settingsController else { return }
