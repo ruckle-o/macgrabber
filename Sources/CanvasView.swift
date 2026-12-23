@@ -97,11 +97,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         if t != .crop { cropRect = nil }
         if t == .crop { selected = nil }
         // Let the panel show the new tool's own options rather than those of an unrelated item.
-        if t != .select, let s = selected {
-            let isSpot = s is SpotlightAnnotation, isBullet = s is BulletAnnotation
-            if (isSpot || t == .spotlight) && !(isSpot && t == .spotlight) { selected = nil }
-            if (isBullet || t == .bullet) && !(isBullet && t == .bullet) { selected = nil }
-        }
+        if t != .select, let s = selected, s.tool != t { selected = nil }
         // Coming back to the spotlight tool: show the latest one's handles, ready to change.
         if t == .spotlight, selected == nil {
             selected = annotations.last { ($0 as? SpotlightAnnotation)?.rect.intersects(bounds) == true }
@@ -170,6 +166,10 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             if let sp = a as? SpotlightAnnotation { sp.showsLine = s.spotlightLine }
         case .spotlightColor:
             if let sp = a as? SpotlightAnnotation { sp.color = s.spotlightColor }
+        case .shapeRounding:
+            if let sh = a as? ShapeAnnotation, sh.kind == .rounded { sh.rounding = s.shapeRounding }
+        case .shapeFilled:
+            if let sh = a as? ShapeAnnotation { sh.filled = s.shapeFilled }
         case .spotlightDim:
             break   // handled above
         }
@@ -473,7 +473,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         return a
     }
 
-    /// Settings every new item picks up from the panel: drop shadow and arrow head size.
+    /// Settings every new item picks up from the panel: drop shadow, arrow head size, corners and fill.
     private func applyNewItemExtras(_ a: Annotation) {
         if a.supportsShadow {
             a.shadowEnabled = style.shadowEnabled
@@ -482,6 +482,10 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             a.shadowAngle = style.shadowAngle
         }
         if let ar = a as? ArrowAnnotation { ar.headSize = style.arrowHead }
+        if let sh = a as? ShapeAnnotation {
+            sh.rounding = style.shapeRounding
+            sh.filled = style.shapeFilled
+        }
     }
 
     /// Selects an item and starts moving it. A spotlight grabbed by a corner or side is reshaped right away.

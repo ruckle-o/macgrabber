@@ -180,6 +180,48 @@ final class ThemedCheckbox: NSButton {
     }
 }
 
+/// An on/off switch with a label, green when on.
+final class ThemedSwitch: NSButton {
+    private static let track = NSSize(width: 34, height: 19)
+
+    init(title: String) {
+        super.init(frame: .zero)
+        self.title = title
+        setButtonType(.switch)
+        isBordered = false
+        focusRingType = .none
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    private var label: NSAttributedString {
+        NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 12.5),
+                                                       .foregroundColor: isEnabled ? Theme.ink : Theme.disabledInk])
+    }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: ceil(ThemedSwitch.track.width + 2 + 8 + label.size().width + 2), height: 22)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let t = ThemedSwitch.track
+        let track = NSRect(x: 1, y: (bounds.height - t.height) / 2, width: t.width, height: t.height)
+        let p = NSBezierPath(roundedRect: track, xRadius: t.height / 2, yRadius: t.height / 2)
+        let on = state == .on
+        (on ? (isEnabled ? Theme.green : Theme.disabledInk) : (isHighlighted ? Theme.greenTint : Theme.well)).setFill()
+        p.fill()
+        if !on {
+            p.lineWidth = 1.2
+            Theme.muted.setStroke()
+            p.stroke()
+        }
+        let d = t.height - 6
+        (on ? Theme.panel : Theme.muted).setFill()
+        NSBezierPath(ovalIn: NSRect(x: on ? track.maxX - d - 3 : track.minX + 3, y: track.midY - d / 2, width: d, height: d)).fill()
+        label.draw(at: NSPoint(x: track.maxX + 8, y: (bounds.height - label.size().height) / 2))
+    }
+}
+
 // MARK: - Segments
 
 /// A row (or grid) of choices in a dark bar; the chosen one gets a green outline.

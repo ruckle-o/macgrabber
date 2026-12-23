@@ -181,6 +181,8 @@ struct Style {
     var spotlightRounding: CGFloat = 0
     var spotlightLine = true
     var spotlightColor: NSColor = Presets.colors[9]
+    var shapeRounding: CGFloat = 0.25   // corners of rounded rectangles
+    var shapeFilled = false
     var bulletNumber = 1
     var bulletColor: NSColor = Presets.colors[9]
     var bulletSize: Int? = 2        // nil after resizing by hand
@@ -189,6 +191,7 @@ struct Style {
 enum StyleField {
     case color, width, outlineEnabled, outlineColor, outlineLevel, font, pixel, arrowHead, shadow
     case spotlightDim, spotlightRounding, spotlightLine, spotlightColor, bulletNumber, bulletColor, bulletSize
+    case shapeRounding, shapeFilled
 }
 
 extension Presets {
@@ -247,9 +250,13 @@ class Annotation {
         self.unit = unit
     }
 
+    /// The tool that makes this kind of item.
+    var tool: Tool { .select }
     var widthFamily: WidthFamily { .pen }
     var lineWidth: CGFloat { Presets.width(widthFamily, level: widthLevel, unit: unit) }
     var outlineWidth: CGFloat { Presets.width(.outline, level: outlineLevel, unit: unit) }
+    /// The line plus its outline on both sides.
+    var outlinedWidth: CGFloat { lineWidth + (supportsOutline && outlineEnabled ? outlineWidth * 2 : 0) }
     var supportsOutline: Bool { false }
     var usesColor: Bool { true }
     var usesWidth: Bool { true }
@@ -302,7 +309,7 @@ class Annotation {
     }
 
     var bounds: CGRect { .zero }
-    var selectionFrame: CGRect { bounds.insetBy(dx: -lineWidth / 2, dy: -lineWidth / 2) }
+    var selectionFrame: CGRect { bounds.insetBy(dx: -outlinedWidth / 2, dy: -outlinedWidth / 2) }
     var showsSelectionFrame: Bool { true }
 
     func draw(_ ctx: CGContext, renderer: Renderer) {}
@@ -340,7 +347,9 @@ final class StrokeAnnotation: Annotation {
         super.init(color: color, widthLevel: widthLevel, unit: unit)
     }
 
+    override var tool: Tool { highlighter ? .highlighter : .pen }
     override var widthFamily: WidthFamily { highlighter ? .highlighter : .pen }
+    override var supportsOutline: Bool { !highlighter }
 
     override func clone() -> Annotation {
         let a = StrokeAnnotation(points: points, highlighter: highlighter, color: color, widthLevel: widthLevel, unit: unit)
@@ -369,12 +378,13 @@ final class StrokeAnnotation: Annotation {
     override var bounds: CGRect { boundingRect(points) }
 
     override func draw(_ ctx: CGContext, renderer: Renderer) {
+        if supportsOutline, outlineEnabled { strokePath(ctx, path, color: outlineColor, width: outlinedWidth) }
         strokePath(ctx, path, color: highlighter ? color.withAlphaComponent(0.42) : color,
                    width: lineWidth, cap: highlighter ? .square : .round)
     }
 
     override func hitTest(_ p: CGPoint, tolerance: CGFloat) -> Bool {
-        path.copy(strokingWithWidth: lineWidth + 2 * tolerance, lineCap: .round, lineJoin: .round, miterLimit: 10)
+        path.copy(strokingWithWidth: outlinedWidth + 2 * tolerance, lineCap: .round, lineJoin: .round, miterLimit: 10)
             .contains(p)
     }
 
@@ -409,7 +419,9 @@ final class LineAnnotation: Annotation {
         super.init(color: color, widthLevel: widthLevel, unit: unit)
     }
 
+    override var tool: Tool { highlighter ? .highlightLine : .line }
     override var widthFamily: WidthFamily { highlighter ? .highlighter : .pen }
+    override var supportsOutline: Bool { !highlighter }
     override var isDegenerate: Bool { hypot(end.x - start.x, end.y - start.y) < 3 }
     override var showsSelectionFrame: Bool { false }
 
@@ -429,12 +441,13 @@ final class LineAnnotation: Annotation {
     override var bounds: CGRect { rectFrom(start, end) }
 
     override func draw(_ ctx: CGContext, renderer: Renderer) {
+        if supportsOutline, outlineEnabled { strokePath(ctx, path, color: outlineColor, width: outlinedWidth) }
         strokePath(ctx, path, color: highlighter ? color.withAlphaComponent(0.42) : color,
                    width: lineWidth, cap: highlighter ? .butt : .round)
     }
 
     override func hitTest(_ p: CGPoint, tolerance: CGFloat) -> Bool {
-        path.copy(strokingWithWidth: lineWidth + 2 * tolerance, lineCap: .round, lineJoin: .round, miterLimit: 10)
+        path.copy(strokingWithWidth: outlinedWidth + 2 * tolerance, lineCap: .round, lineJoin: .round, miterLimit: 10)
             .contains(p)
     }
 
@@ -473,6 +486,7 @@ final class ArrowAnnotation: Annotation {
         super.init(color: color, widthLevel: widthLevel, unit: unit)
     }
 
+    override var tool: Tool { .arrow }
     override var widthFamily: WidthFamily { .arrow }
     override var supportsOutline: Bool { true }
     override var isDegenerate: Bool { hypot(end.x - start.x, end.y - start.y) < 4 }
@@ -562,11 +576,29 @@ final class ArrowAnnotation: Annotation {
 
 // MARK: - Shapes
 
-enum ShapeKind { case rectangle, rounded, ellipse }
+enum ShapeKind: CaseIterable {
+    case rectangle, rounded, ellipse
+
+    /// The tool that draws this shape.
+    var tool: Tool {
+        switch self {
+        case .rectangle: return .rectangle
+        case .rounded: return .roundedRect
+        case .ellipse: return .ellipse
+        }
+    }
+}
 
 final class ShapeAnnotation: Annotation {
     var rect: CGRect
     let kind: ShapeKind
+    /// Corner rounding of `.rounded`, 0 (sharp) … 1 (as round as the shape allows), as for spotlights.
+    var rounding: CGFloat = 0.25
+    /// Fills the inside with the same colour as the line.
+    var filled = false
+
+    override var tool: Tool { kind.tool }
+    override var supportsOutline: Bool { true }
 
     init(rect: CGRect, kind: ShapeKind, color: NSColor, widthLevel: Int, unit: CGFloat) {
         self.rect = rect; self.kind = kind
@@ -578,6 +610,8 @@ final class ShapeAnnotation: Annotation {
     override func clone() -> Annotation {
         let a = ShapeAnnotation(rect: rect, kind: kind, color: color, widthLevel: widthLevel, unit: unit)
         a.copyCommon(from: self)
+        a.rounding = rounding
+        a.filled = filled
         return a
     }
 
@@ -586,7 +620,8 @@ final class ShapeAnnotation: Annotation {
         case .rectangle:
             return CGPath(rect: rect, transform: nil)
         case .rounded:
-            let r = min(min(rect.width, rect.height) / 2, max(10 * unit, lineWidth * 3))
+            let r = max(0, min(1, rounding)) * min(rect.width, rect.height) / 2
+            guard r > 0.01 else { return CGPath(rect: rect, transform: nil) }
             return CGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil)
         case .ellipse:
             return CGPath(ellipseIn: rect, transform: nil)
@@ -596,12 +631,21 @@ final class ShapeAnnotation: Annotation {
     override var bounds: CGRect { rect }
 
     override func draw(_ ctx: CGContext, renderer: Renderer) {
-        strokePath(ctx, path, color: color, width: lineWidth, cap: .round, join: kind == .rectangle ? .miter : .round)
+        let sharp = kind == .rectangle || (kind == .rounded && rounding <= 0)
+        let join: CGLineJoin = sharp ? .miter : .round
+        if outlineEnabled { strokePath(ctx, path, color: outlineColor, width: outlinedWidth, join: join) }
+        if filled {
+            ctx.setFillColor(color.cgColor)
+            ctx.addPath(path)
+            ctx.fillPath()
+        }
+        // The line is drawn when filled too, so switching the fill on never changes the shape's size.
+        strokePath(ctx, path, color: color, width: lineWidth, join: join)
     }
 
     override func hitTest(_ p: CGPoint, tolerance: CGFloat) -> Bool {
         if rect.contains(p) { return true }
-        return path.copy(strokingWithWidth: lineWidth + 2 * tolerance, lineCap: .round, lineJoin: .round, miterLimit: 10)
+        return path.copy(strokingWithWidth: outlinedWidth + 2 * tolerance, lineCap: .round, lineJoin: .round, miterLimit: 10)
             .contains(p)
     }
 
@@ -629,6 +673,7 @@ final class PixelateAnnotation: Annotation {
         super.init(color: .clear, widthLevel: 0, unit: unit)
     }
 
+    override var tool: Tool { .pixelate }
     override var usesColor: Bool { false }
     override var usesWidth: Bool { false }
     override var supportsShadow: Bool { false }
@@ -679,6 +724,7 @@ final class TextAnnotation: Annotation {
         super.init(color: color, widthLevel: 2, unit: unit)
     }
 
+    override var tool: Tool { .text }
     override var supportsOutline: Bool { true }
     override var usesWidth: Bool { false }
 

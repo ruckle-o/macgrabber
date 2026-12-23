@@ -154,6 +154,11 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     private let dimSlider = NSSlider(value: 60, minValue: 10, maxValue: 100, target: nil, action: nil)
     private let dimLabel = NSTextField(labelWithString: "")
     private var cornerSection = NSView()
+    private var shapeCornerSection = NSView()
+    private let shapeCornerSlider = NSSlider(value: 25, minValue: 0, maxValue: 100, target: nil, action: nil)
+    private let shapeCornerLabel = NSTextField(labelWithString: "")
+    private var fillSection = NSView()
+    private let fillSwitch = ThemedSwitch(title: "Fill shape")
     private var lineSection = NSView()
     private var lineColorRow = NSView()
     private let lineCheck = ThemedCheckbox(title: "Show line")
@@ -231,6 +236,19 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         return c
     }
 
+    /// The sharp-to-round slider, used for spotlights and rounded rectangles.
+    private func cornerRow(_ slider: NSSlider, _ label: NSTextField, _ action: Selector) -> NSView {
+        slider.target = self
+        slider.action = action
+        slider.isContinuous = true
+        slider.trackFillColor = Theme.green
+        slider.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        label.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        let row = NSStackView(views: [slider, label])
+        row.spacing = 6
+        return row
+    }
+
     private func build() {
         let stack = NSStackView()
         stack.orientation = .vertical
@@ -281,23 +299,24 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         lineSection = section("Line", [lineCheck, lineColorGrid, lineColorRow])
         stack.addArrangedSubview(lineSection)
 
+        shapeCornerSection = section("Corners", [cornerRow(shapeCornerSlider, shapeCornerLabel, #selector(shapeCornerChanged(_:)))])
+        stack.addArrangedSubview(shapeCornerSection)
+
         widthControl = makeWidthControl(thicknesses: [1, 2, 3.5, 5.5, 8]) { [weak self] i in self?.widthPicked(i) }
         widthSection = section("Thickness", [widthControl])
         stack.addArrangedSubview(widthSection)
+
+        fillSwitch.target = self
+        fillSwitch.action = #selector(fillToggled(_:))
+        fillSwitch.toolTip = "Fill the shape with its own colour"
+        fillSection = section("Fill", [fillSwitch])
+        stack.addArrangedSubview(fillSection)
 
         arrowHeadControl.onSelect = { [weak self] i in self?.arrowHeadPicked(i) }
         arrowSection = section("Arrow head", [arrowHeadControl])
         stack.addArrangedSubview(arrowSection)
 
-        cornerSlider.target = self
-        cornerSlider.action = #selector(cornerChanged(_:))
-        cornerSlider.isContinuous = true
-        cornerSlider.trackFillColor = Theme.green
-        cornerSlider.widthAnchor.constraint(equalToConstant: 180).isActive = true
-        cornerLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        let cornerRow = NSStackView(views: [cornerSlider, cornerLabel])
-        cornerRow.spacing = 6
-        cornerSection = section("Corners", [cornerRow])
+        cornerSection = section("Corners", [cornerRow(cornerSlider, cornerLabel, #selector(cornerChanged(_:)))])
         stack.addArrangedSubview(cornerSection)
 
         dimSlider.target = self
@@ -346,6 +365,28 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         bulletTip.preferredMaxLayoutWidth = contentWidth
         bulletSection = section("Numbered bullet", [numberRow, bulletTip, bulletSizeControl, bulletColorRow, bulletColorGrid])
         stack.addArrangedSubview(bulletSection)
+
+        fontPopup.addItems(withTitles: NSFontManager.shared.availableFontFamilies.sorted())
+        fontPopup.target = self
+        fontPopup.action = #selector(fontChanged(_:))
+        fontPopup.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
+        sizeCombo.addItems(withObjectValues: ["10", "12", "14", "16", "18", "20", "24", "28", "32", "36", "42", "48", "60", "72", "96", "128"])
+        sizeCombo.numberOfVisibleItems = 12
+        sizeCombo.target = self
+        sizeCombo.action = #selector(sizeChanged(_:))
+        sizeCombo.delegate = self
+        sizeCombo.widthAnchor.constraint(equalToConstant: 70).isActive = true
+        boldCheck.target = self
+        boldCheck.action = #selector(fontChanged(_:))
+        let sizeLabel = NSTextField(labelWithString: "Size:")
+        let sizeRow = NSStackView(views: [sizeLabel, sizeCombo, boldCheck])
+        sizeRow.spacing = 8
+        let tip = NSTextField(wrappingLabelWithString: "Click the image to type. Double-click text to edit it again.")
+        tip.font = .systemFont(ofSize: 11)
+        tip.textColor = .secondaryLabelColor
+        tip.preferredMaxLayoutWidth = contentWidth
+        textSection = section("Text", [fontPopup, sizeRow, tip])
+        stack.addArrangedSubview(textSection)
 
         colorGrid.onPick = { [weak self] c in
             guard let self = self else { return }
@@ -429,28 +470,6 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         shadowSection = section("Drop shadow", [shadowCheck, sizeLbl, shadowSizeControl, opacityRow, angleRow, shadowDirections],
                                 fold: "shadow")
         stack.addArrangedSubview(shadowSection)
-
-        fontPopup.addItems(withTitles: NSFontManager.shared.availableFontFamilies.sorted())
-        fontPopup.target = self
-        fontPopup.action = #selector(fontChanged(_:))
-        fontPopup.widthAnchor.constraint(equalToConstant: contentWidth).isActive = true
-        sizeCombo.addItems(withObjectValues: ["10", "12", "14", "16", "18", "20", "24", "28", "32", "36", "42", "48", "60", "72", "96", "128"])
-        sizeCombo.numberOfVisibleItems = 12
-        sizeCombo.target = self
-        sizeCombo.action = #selector(sizeChanged(_:))
-        sizeCombo.delegate = self
-        sizeCombo.widthAnchor.constraint(equalToConstant: 70).isActive = true
-        boldCheck.target = self
-        boldCheck.action = #selector(fontChanged(_:))
-        let sizeLabel = NSTextField(labelWithString: "Size:")
-        let sizeRow = NSStackView(views: [sizeLabel, sizeCombo, boldCheck])
-        sizeRow.spacing = 8
-        let tip = NSTextField(wrappingLabelWithString: "Click the image to type. Double-click text to edit it again.")
-        tip.font = .systemFont(ofSize: 11)
-        tip.textColor = .secondaryLabelColor
-        tip.preferredMaxLayoutWidth = contentWidth
-        textSection = section("Text", [fontPopup, sizeRow, tip])
-        stack.addArrangedSubview(textSection)
 
         pixelSlider.target = self
         pixelSlider.action = #selector(pixelChanged(_:))
@@ -552,6 +571,10 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         if let ar = a as? ArrowAnnotation { style.arrowHead = ar.headSize }
         if let s = a as? SpotlightAnnotation { style.spotlightDim = s.dim; style.spotlightRounding = s.rounding
             style.spotlightLine = s.showsLine; style.spotlightColor = s.color }
+        if let sh = a as? ShapeAnnotation {
+            style.shapeFilled = sh.filled
+            if sh.kind == .rounded { style.shapeRounding = sh.rounding }
+        }
         if let b = a as? BulletAnnotation {
             style.bulletNumber = b.number
             style.bulletColor = b.numberColor
@@ -583,7 +606,9 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         dimSlider.doubleValue = Double(style.spotlightDim * 100)
         dimLabel.stringValue = "\(Int((style.spotlightDim * 100).rounded()))%"
         cornerSlider.doubleValue = Double(style.spotlightRounding * 100)
-        syncCornerLabel()
+        shapeCornerSlider.doubleValue = Double(style.shapeRounding * 100)
+        fillSwitch.state = style.shapeFilled ? .on : .off
+        syncCornerLabels()
         lineCheck.state = style.spotlightLine ? .on : .off
         lineColorGrid.select(color: style.spotlightColor)
         lineColorWell.color = style.spotlightColor
@@ -649,14 +674,27 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         f.stringValue = "\(style.bulletNumber)"
     }
 
-    private func syncCornerLabel() {
-        let n = Int((style.spotlightRounding * 100).rounded())
-        cornerLabel.stringValue = n == 0 ? "Sharp" : "\(n)%"
+    private func syncCornerLabels() {
+        for (label, rounding) in [(cornerLabel, style.spotlightRounding), (shapeCornerLabel, style.shapeRounding)] {
+            let n = Int((rounding * 100).rounded())
+            label.stringValue = n == 0 ? "Sharp" : "\(n)%"
+        }
+    }
+
+    @objc private func shapeCornerChanged(_ sender: NSSlider) {
+        style.shapeRounding = CGFloat(sender.doubleValue.rounded() / 100)
+        syncCornerLabels()
+        delegate?.inspector(self, didChange: .shapeRounding)
+    }
+
+    @objc private func fillToggled(_ sender: NSButton) {
+        style.shapeFilled = sender.state == .on
+        delegate?.inspector(self, didChange: .shapeFilled)
     }
 
     @objc private func cornerChanged(_ sender: NSSlider) {
         style.spotlightRounding = CGFloat(sender.doubleValue.rounded() / 100)
-        syncCornerLabel()
+        syncCornerLabels()
         delegate?.inspector(self, didChange: .spotlightRounding)
     }
 
@@ -765,6 +803,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     func updateVisibility(selection: Annotation?) {
         var showWidth = false, showColor = false, showOutline = false, showText = false, showPixel = false
         var showArrow = false, showShadow = false, showSpotlight = false, showBullet = false
+        var showFill = false, showShapeCorners = false
         if let a = selection, tool != .crop {
             showWidth = a.usesWidth
             showColor = a.usesColor
@@ -775,10 +814,15 @@ final class InspectorView: NSView, NSComboBoxDelegate {
             showShadow = a.supportsShadow
             showSpotlight = a is SpotlightAnnotation
             showBullet = a is BulletAnnotation
+            showFill = a is ShapeAnnotation
+            showShapeCorners = (a as? ShapeAnnotation)?.kind == .rounded
         } else {
             switch tool {
             case .pen, .line, .highlighter, .highlightLine, .rectangle, .roundedRect, .ellipse:
                 showWidth = true; showColor = true; showShadow = true
+                showOutline = tool != .highlighter && tool != .highlightLine
+                showFill = ShapeKind.allCases.contains { $0.tool == tool }
+                showShapeCorners = tool == .roundedRect
             case .arrow:
                 showWidth = true; showColor = true; showOutline = true; showArrow = true; showShadow = true
             case .text:
@@ -802,6 +846,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         spotlightSection.isHidden = !showSpotlight
         cornerSection.isHidden = !showSpotlight
         lineSection.isHidden = !showSpotlight
+        fillSection.isHidden = !showFill
+        shapeCornerSection.isHidden = !showShapeCorners
         if showSpotlight { syncLineOptions() }
         bulletSection.isHidden = !showBullet
         bulletLabel.stringValue = selection is BulletAnnotation ? "Number:" : "Next number:"

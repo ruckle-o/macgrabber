@@ -27,9 +27,9 @@
 
 **Edit** — everything stays movable, resizable and re-colourable until you save
 - A dark editor with green controls; the Actions, Tools and Drop shadow sections fold away and stay folded
-- Freehand pen and straight lines
+- Freehand pen and straight lines, with an optional outline
 - Freehand and straight highlighter
-- Rectangles, rounded rectangles and circles/ellipses (outlines)
+- Rectangles, rounded rectangles and circles/ellipses: line only or filled, with an optional outline and a slider for how round the corners are
 - Arrows with a tapered shaft, small/medium/large heads and an optional outline
 - Text in any installed font (defaults to bold Arial), with an optional coloured outline
 - Pixelate areas with an adjustable block size

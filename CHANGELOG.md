@@ -2,6 +2,18 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.8.0] — 2026-12-23
+
+### Added
+- Rounded rectangle: a slider for the corners, from sharp to fully rounded, like the one for spotlights.
+- Rectangle, rounded rectangle and circle/ellipse: a switch that fills the shape with its own colour.
+- Pen, line, rectangle, rounded rectangle and circle/ellipse: an optional outline in any colour and five thicknesses, as for text, arrows and bullets.
+
+### Changed
+- Numbered bullets are twice as big at every preset size.
+- The font settings of the Text tool are now above the colours.
+- Picking a tool deselects an item made with a different one, so the panel always shows the options of the tool you picked.
+
 ## [1.7.0] — 2026-12-23
 
 ### Added

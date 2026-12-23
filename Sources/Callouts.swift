@@ -21,6 +21,7 @@ final class SpotlightAnnotation: Annotation {
         super.init(color: .white, widthLevel: widthLevel, unit: unit)
     }
 
+    override var tool: Tool { .spotlight }
     override var usesColor: Bool { false }
     override var supportsShadow: Bool { false }
     override var isDegenerate: Bool { rect.width < 3 || rect.height < 3 }
@@ -116,7 +117,7 @@ func drawItems(_ annotations: [Annotation], in ctx: CGContext, imageRect: CGRect
 final class BulletAnnotation: Annotation {
     static let range = 1...99
     /// Circle diameters in points for the 5 sizes.
-    static let diameters: [CGFloat] = [20, 28, 38, 52, 72]
+    static let diameters: [CGFloat] = [40, 56, 76, 104, 144]
 
     var center: CGPoint
     var diameter: CGFloat
@@ -133,6 +134,7 @@ final class BulletAnnotation: Annotation {
         super.init(color: color, widthLevel: 0, unit: unit)
     }
 
+    override var tool: Tool { .bullet }
     override var usesWidth: Bool { false }
     override var supportsOutline: Bool { true }
 
