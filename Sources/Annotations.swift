@@ -3,7 +3,7 @@ import AppKit
 // MARK: - Tools & presets
 
 enum Tool: Int, CaseIterable {
-    case select, pen, line, highlighter, highlightLine, rectangle, roundedRect, ellipse, arrow, text, pixelate, crop
+    case select, pen, line, highlighter, highlightLine, rectangle, roundedRect, ellipse, arrow, text, pixelate, crop, spotlight, bullet
 
     var title: String {
         switch self {
@@ -19,6 +19,28 @@ enum Tool: Int, CaseIterable {
         case .text: return "Text (T)"
         case .pixelate: return "Pixelate (X)"
         case .crop: return "Crop (C)"
+        case .spotlight: return "Spotlight: highlight an area (F)"
+        case .bullet: return "Numbered Bullet (N)"
+        }
+    }
+
+    /// Shown under the tool icons in the panel.
+    var name: String {
+        switch self {
+        case .select: return "Select / Move"
+        case .pen: return "Freehand Draw"
+        case .line: return "Line Tool"
+        case .highlighter: return "Freehand Highlighter"
+        case .highlightLine: return "Straight Highlighter"
+        case .rectangle: return "Rectangle"
+        case .roundedRect: return "Rounded Rectangle"
+        case .ellipse: return "Circle / Ellipse"
+        case .arrow: return "Arrow"
+        case .text: return "Text Tool"
+        case .pixelate: return "Pixelate"
+        case .crop: return "Crop"
+        case .spotlight: return "Spotlight"
+        case .bullet: return "Numbered Bullet"
         }
     }
 
@@ -36,6 +58,8 @@ enum Tool: Int, CaseIterable {
         case .text: return "t"
         case .pixelate: return "x"
         case .crop: return "c"
+        case .spotlight: return "f"
+        case .bullet: return "n"
         }
     }
 
@@ -53,6 +77,8 @@ enum Tool: Int, CaseIterable {
         case .text: return ["textformat"]
         case .pixelate: return ["checkerboard.rectangle", "square.grid.3x3"]
         case .crop: return ["crop"]
+        case .spotlight: return ["flashlight.on.fill"]
+        case .bullet: return ["1.circle.fill"]
         }
     }
 
@@ -70,6 +96,8 @@ enum Tool: Int, CaseIterable {
         case .text: return "Text"
         case .pixelate: return "Pix"
         case .crop: return "Crop"
+        case .spotlight: return "Spot"
+        case .bullet: return "1"
         }
     }
 
@@ -149,9 +177,17 @@ struct Style {
     var shadowLevel = 1          // 0…4, distance and softness
     var shadowOpacity: CGFloat = 0.5
     var shadowAngle: CGFloat = 45   // direction the shadow falls, degrees clockwise from right
+    var spotlightDim: CGFloat = 0.6 // opacity of the grey layer around spotlights
+    var spotlightRounding: CGFloat = 0
+    var bulletNumber = 1
+    var bulletColor: NSColor = Presets.colors[9]
+    var bulletSize: Int? = 2        // nil after resizing by hand
 }
 
-enum StyleField { case color, width, outlineEnabled, outlineColor, outlineLevel, font, pixel, arrowHead, shadow }
+enum StyleField {
+    case color, width, outlineEnabled, outlineColor, outlineLevel, font, pixel, arrowHead, shadow
+    case spotlightDim, spotlightRounding, bulletNumber, bulletColor, bulletSize
+}
 
 extension Presets {
     /// Arrow head size relative to the shaft: small, medium, large.

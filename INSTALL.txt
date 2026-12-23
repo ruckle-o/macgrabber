@@ -1,4 +1,4 @@
-MacGrabber 1.5 — Installation
+MacGrabber 1.6 — Installation
 =============================
 
 Requirements: macOS 13 Ventura or later, Apple silicon or Intel.
@@ -33,7 +33,7 @@ Shortcuts (work in any app)
 In the editor
   Tools: V select · P pen · L line · H highlighter · U straight highlighter
          R rectangle · Q rounded rectangle · O circle · A arrow · T text
-         X pixelate · C crop
+         X pixelate · C crop · F spotlight · N numbered bullet
   ⌘C copy image · ⌘S save as (PNG/JPEG/GIF/PDF/TIFF/HEIC) · ⌘P print
   ⌘Z undo · ⇧⌘Z redo · ⌥⌘I resize image · ⇧⌘T extract text
   Shift while drawing = 45° lines / perfect squares and circles

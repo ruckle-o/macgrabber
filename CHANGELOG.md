@@ -2,6 +2,13 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.6.0] — 2026-12-23
+
+### Added
+- **Spotlight** tool (flashlight icon, F): drag around an area to keep it clear with a white border while a grey layer covers the rest of the image. Five border thicknesses, a slider for the corners (sharp to fully rounded) and one for the opacity of the grey layer. An image can have several spotlights, and each can be moved, reshaped or restyled later by clicking it; the watermark always stays on top.
+- **Numbered bullet** tool (N): click to place a filled circle with a number from 1 to 99. The number counts up by itself; double-click a bullet to type another one. Separate colours for the circle and the number, five sizes, plus outline and drop shadow.
+- The name of the chosen tool is shown under the tool icons.
+
 ## [1.5.0] — 2026-12-23
 
 ### Added

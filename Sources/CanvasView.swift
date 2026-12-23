@@ -10,6 +10,7 @@ protocol CanvasViewDelegate: AnyObject {
 struct Snapshot {
     let image: CGImage
     let annotations: [Annotation]
+    let nextBullet: Int
 }
 
 /// The editing surface. Its coordinate space is the image's pixel space (y-down);
@@ -33,6 +34,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         }
     }
     private(set) var cropRect: CGRect?
+    /// The number the next bullet gets; counts up as bullets are placed.
+    private(set) var nextBullet = 1
 
     private enum DragState {
         case none
@@ -59,6 +62,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     private var textUndoSnapshot: Snapshot?
     private var textOriginal: String = ""
     private var textWasNew = false
+
+    private var bulletEditor: NSTextView?
+    private(set) var editingBullet: BulletAnnotation?
+    private var bulletUndoSnapshot: Snapshot?
+    private var bulletOriginal = 1
 
     init(image: CGImage, unit: CGFloat) {
         baseImage = image
@@ -88,6 +96,16 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         tool = t
         if t != .crop { cropRect = nil }
         if t == .crop { selected = nil }
+        // Let the panel show the new tool's own options rather than those of an unrelated item.
+        if t != .select, let s = selected {
+            let isSpot = s is SpotlightAnnotation, isBullet = s is BulletAnnotation
+            if (isSpot || t == .spotlight) && !(isSpot && t == .spotlight) { selected = nil }
+            if (isBullet || t == .bullet) && !(isBullet && t == .bullet) { selected = nil }
+        }
+        // Coming back to the spotlight tool: show the latest one's handles, ready to change.
+        if t == .spotlight, selected == nil {
+            selected = annotations.last { ($0 as? SpotlightAnnotation)?.rect.intersects(bounds) == true }
+        }
         window?.invalidateCursorRects(for: self)
         needsDisplay = true
     }
@@ -103,6 +121,14 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     }
 
     func applyStyle(_ field: StyleField) {
+        if field == .spotlightDim { applySpotlightDim(); return }
+        if field == .bulletNumber, !(selected is BulletAnnotation) {
+            nextBullet = style.bulletNumber
+            return
+        }
+        let wasEditingBullet = editingBullet != nil
+        if wasEditingBullet { finishBulletEditing(notify: false) }
+        defer { if wasEditingBullet { delegate?.canvasSelectionDidChange(self) } }
         guard let a = selected else { return }
         let coalesce = field == lastStyleField && a === lastStyleTarget && Date().timeIntervalSince(lastStyleTime) < 1.2
         if !coalesce { registerUndo(snapshot()) }
@@ -129,15 +155,45 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
                 a.shadowOpacity = s.shadowOpacity
                 a.shadowAngle = s.shadowAngle
             }
+        case .bulletNumber:
+            if let b = a as? BulletAnnotation {
+                b.number = s.bulletNumber
+                continueCounting(from: b)
+            }
+        case .bulletColor:
+            if let b = a as? BulletAnnotation { b.numberColor = s.bulletColor }
+        case .bulletSize:
+            if let b = a as? BulletAnnotation, let i = s.bulletSize { b.diameter = BulletAnnotation.diameters[i] * b.unit }
+        case .spotlightRounding:
+            if let sp = a as? SpotlightAnnotation { sp.rounding = s.spotlightRounding }
+        case .spotlightDim:
+            break   // handled above
         }
         if let t = editingText, t === a { syncTextEditorAppearance() }
+        markChanged()
+    }
+
+    /// Renumbering the latest bullet moves the count along; correcting an older one doesn't.
+    private func continueCounting(from b: BulletAnnotation) {
+        guard annotations.last(where: { $0 is BulletAnnotation }) === b else { return }
+        nextBullet = min(BulletAnnotation.range.upperBound, b.number + 1)
+    }
+
+    /// The grey layer is shared, so its opacity applies to every spotlight, selected or not.
+    private func applySpotlightDim() {
+        let spots = annotations.compactMap { $0 as? SpotlightAnnotation }
+        guard let first = spots.first else { return }
+        let coalesce = lastStyleField == .spotlightDim && lastStyleTarget === first && Date().timeIntervalSince(lastStyleTime) < 1.2
+        if !coalesce { registerUndo(snapshot()) }
+        lastStyleField = .spotlightDim; lastStyleTarget = first; lastStyleTime = Date()
+        for s in spots { s.dim = style.spotlightDim }
         markChanged()
     }
 
     // MARK: Undo
 
     private func snapshot() -> Snapshot {
-        Snapshot(image: baseImage, annotations: annotations.map { $0.clone() })
+        Snapshot(image: baseImage, annotations: annotations.map { $0.clone() }, nextBullet: nextBullet)
     }
 
     private func registerUndo(_ s: Snapshot) {
@@ -151,6 +207,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         baseImage = s.image
         renderer = Renderer(base: s.image)
         annotations = s.annotations.map { $0.clone() }
+        nextBullet = s.nextBullet
         selected = nil
         if sizeChanged {
             setFrameSize(imageSize)
@@ -195,10 +252,13 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     // MARK: Whole-image operations
 
     func deleteSelection() {
+        finishBulletEditing(notify: false)
         guard let s = selected else { return }
         if s === editingText { cancelTextEditor() }
         registerUndo(snapshot())
         annotations.removeAll { $0 === s }
+        // Deleting the latest bullet frees its number.
+        if let b = s as? BulletAnnotation, b.number + 1 == nextBullet { nextBullet = b.number }
         selected = nil
         markChanged()
     }
@@ -247,7 +307,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     }
 
     /// Flattens the image and all annotations into a bitmap.
-    func renderFinal(background: NSColor? = nil, watermarked: Bool = true) -> CGImage? {
+    func renderFinal(background: NSColor? = nil, watermarked: Bool = true, spotlights: Bool = true) -> CGImage? {
         commitTextEditing()
         let w = baseImage.width, h = baseImage.height
         guard let ctx = makeBitmapContext(width: w, height: h) else { return nil }
@@ -262,7 +322,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         }
         ctx.interpolationQuality = .high
         drawImage(ctx, baseImage, in: full)
-        for a in annotations { a.render(ctx, renderer: renderer) }
+        drawItems(annotations, in: ctx, imageRect: full, renderer: renderer, spotlights: spotlights)
         if watermarked, let wm = watermark { Watermark.draw(wm, in: ctx, imageSize: CGSize(width: w, height: h)) }
         NSGraphicsContext.restoreGraphicsState()
         return ctx.makeImage()
@@ -277,7 +337,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         drawImage(ctx, baseImage, in: bounds)
         ctx.restoreGState()
 
-        for a in annotations { a.render(ctx, renderer: renderer) }
+        drawItems(annotations, in: ctx, imageRect: bounds, renderer: renderer)
         if let wm = watermark { Watermark.draw(wm, in: ctx, imageSize: bounds.size) }
 
         if let s = selected, tool != .crop { drawSelection(ctx, s) }
@@ -295,7 +355,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             ctx.stroke(a.selectionFrame)
         }
         ctx.restoreGState()
-        if a !== editingText { drawHandles(ctx, a.handles) }
+        if a !== editingText, a !== editingBullet { drawHandles(ctx, a.handles) }
     }
 
     private func drawHandles(_ ctx: CGContext, _ points: [CGPoint]) {
@@ -344,7 +404,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     private func point(_ e: NSEvent) -> CGPoint { convert(e.locationInWindow, from: nil) }
 
     private func hitAnnotation(_ p: CGPoint) -> Annotation? {
+        // The clear area of a spotlight is a last resort, so items inside it can be picked.
         annotations.reversed().first { $0.hitTest(p, tolerance: tolerance) }
+            ?? annotations.reversed().first { ($0 as? SpotlightAnnotation)?.path.contains(p) == true }
     }
 
     private func handleIndex(at p: CGPoint, for a: Annotation) -> Int? {
@@ -383,6 +445,15 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         case .ellipse: a = ShapeAnnotation(rect: CGRect(origin: p, size: .zero), kind: .ellipse, color: s.color, widthLevel: s.widthLevel, unit: unit)
         case .arrow: a = ArrowAnnotation(start: p, end: p, color: s.color, widthLevel: s.widthLevel, unit: unit)
         case .pixelate: a = PixelateAnnotation(rect: CGRect(origin: p, size: .zero), blockSize: s.pixelBlock * unit, unit: unit)
+        case .spotlight:
+            // Join the existing grey layer rather than changing its opacity.
+            let dim = annotations.lazy.compactMap { ($0 as? SpotlightAnnotation)?.dim }.first ?? s.spotlightDim
+            let spot = SpotlightAnnotation(rect: CGRect(origin: p, size: .zero), dim: dim, widthLevel: s.widthLevel, unit: unit)
+            spot.rounding = s.spotlightRounding
+            a = spot
+        case .bullet:
+            a = BulletAnnotation(center: p, diameter: BulletAnnotation.diameters[s.bulletSize ?? 2] * unit, number: nextBullet,
+                                 numberColor: s.bulletColor, color: s.color, unit: unit)
         default: a = nil
         }
         if let a = a, a.supportsOutline {
@@ -407,14 +478,32 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         if let ar = a as? ArrowAnnotation { ar.headSize = style.arrowHead }
     }
 
+    /// Selects an item and starts moving it. A spotlight grabbed by a corner or side is reshaped right away.
+    private func pickUp(_ a: Annotation, at p: CGPoint) {
+        selected = a
+        beginModify()
+        if a is SpotlightAnnotation, let hi = handleIndex(at: p, for: a) {
+            drag = .handle(a, hi, a.clone())
+        } else {
+            drag = .moving(a)
+        }
+    }
+
     override func mouseDown(with e: NSEvent) {
-        if editingText != nil {
+        if editingText != nil || editingBullet != nil {
             commitTextEditing()
             return
         }
         window?.makeFirstResponder(self)
         let p = point(e)
         lastPoint = p
+
+        // Double-click a bullet to type its number.
+        if e.clickCount == 2, tool != .crop, let b = hitAnnotation(p) as? BulletAnnotation {
+            selected = b
+            beginBulletEditing(b)
+            return
+        }
 
         // Double-click a text box to edit it.
         if e.clickCount == 2, tool != .crop, let t = hitAnnotation(p) as? TextAnnotation {
@@ -446,7 +535,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
 
         // Select / move: select tool, ⌘-click with any tool, or grabbing the selected shape.
         let grabSelected: Bool = {
-            guard let s = selected, s.hitTest(p, tolerance: tolerance) else { return false }
+            guard let s = selected else { return false }
+            if tool == .spotlight, let sp = s as? SpotlightAnnotation, sp.path.contains(p) { return true }
+            guard s.hitTest(p, tolerance: tolerance) else { return false }
             return ![.pen, .highlighter].contains(tool)
         }()
         if tool == .select || e.modifierFlags.contains(.command) || grabSelected {
@@ -454,9 +545,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
                 beginModify(); drag = .moving(s); return
             }
             if let a = hitAnnotation(p) {
-                selected = a
-                beginModify()
-                drag = .moving(a)
+                pickUp(a, at: p)
             } else {
                 selected = nil
                 drag = .none
@@ -487,8 +576,28 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             return
         }
 
+        // Clicking an existing spotlight picks it up, so it can be moved, reshaped or restyled.
+        if tool == .spotlight,
+           let s = annotations.last(where: { $0 is SpotlightAnnotation && $0.hitTest(p, tolerance: tolerance) })
+            ?? annotations.last(where: { ($0 as? SpotlightAnnotation)?.path.contains(p) == true }) {
+            pickUp(s, at: p)
+            return
+        }
+
+        // Clicking an existing bullet picks it up instead of stacking another on top.
+        if tool == .bullet, let b = annotations.last(where: { $0 is BulletAnnotation && $0.hitTest(p, tolerance: tolerance) }) {
+            selected = b
+            beginModify()
+            drag = .moving(b)
+            return
+        }
+
         guard let a = makeAnnotation(at: p) else { return }
         beginModify()
+        if a is BulletAnnotation {
+            didModify = true   // a plain click is enough to place a bullet
+            nextBullet = min(BulletAnnotation.range.upperBound, nextBullet + 1)
+        }
         annotations.append(a)
         drag = .creating(a, p)
         needsDisplay = true
@@ -515,6 +624,10 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
                 sh.rect = rectFrom(start, p, square: shift)
             case let px as PixelateAnnotation:
                 px.rect = rectFrom(start, p, square: shift)
+            case let sp as SpotlightAnnotation:
+                sp.rect = rectFrom(start, p, square: shift)
+            case let b as BulletAnnotation:
+                b.center = p
             default: break
             }
             didModify = true
@@ -580,6 +693,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         case 36, 76: // return, enter
             if tool == .crop, cropRect != nil { applyCrop(); return }
             if let t = selected as? TextAnnotation { beginTextEditing(t, isNew: false); return }
+            if let b = selected as? BulletAnnotation { beginBulletEditing(b); return }
             return
         case 123, 124, 125, 126:
             if let s = selected {
@@ -603,6 +717,76 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             return
         }
         super.keyDown(with: e)
+    }
+
+    // MARK: Bullet number editing (inline)
+
+    func beginBulletEditing(_ b: BulletAnnotation) {
+        commitTextEditing()
+        bulletUndoSnapshot = snapshot()
+        bulletOriginal = b.number
+        b.hidesNumber = true
+        editingBullet = b
+        let tv = NSTextView(frame: .zero)
+        tv.isRichText = false
+        tv.importsGraphics = false
+        tv.allowsUndo = false
+        tv.drawsBackground = false
+        tv.textContainerInset = .zero
+        tv.textContainer?.lineFragmentPadding = 0
+        tv.isVerticallyResizable = false
+        tv.alignment = .center
+        tv.string = "\(b.number)"
+        tv.delegate = self
+        bulletEditor = tv
+        layoutBulletEditor()
+        addSubview(tv)
+        window?.makeFirstResponder(tv)
+        tv.selectAll(nil)
+        needsDisplay = true
+    }
+
+    /// Keeps the typed digits exactly where the bullet draws its number.
+    private func layoutBulletEditor() {
+        guard let tv = bulletEditor, let b = editingBullet else { return }
+        let f = b.numberFont(digits: tv.string.count)
+        tv.font = f
+        tv.textColor = b.numberColor
+        tv.insertionPointColor = b.numberColor
+        tv.frame = CGRect(x: b.bounds.minX, y: b.numberTop(f), width: b.diameter, height: ceil(f.ascender - f.descender + f.leading))
+    }
+
+    /// Only 1–99 can be typed or pasted.
+    func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString s: String?) -> Bool {
+        guard textView === bulletEditor, let s = s else { return true }
+        let result = (textView.string as NSString).replacingCharacters(in: range, with: s)
+        return result.isEmpty || (result.count <= 2 && result.first != "0" && result.allSatisfy { ("0"..."9").contains($0) })
+    }
+
+    func textDidEndEditing(_ notification: Notification) {
+        guard let tv = notification.object as? NSTextView, tv === bulletEditor else { return }
+        finishBulletEditing(refocus: false)   // the focus moved elsewhere, such as to the panel
+    }
+
+    /// Ends in-place editing. An empty number, or `cancel`, brings the old one back.
+    private func finishBulletEditing(cancel: Bool = false, notify: Bool = true, refocus: Bool = true) {
+        guard let tv = bulletEditor, let b = editingBullet else { return }
+        let typed = Int(tv.string)
+        tv.delegate = nil
+        bulletEditor = nil
+        editingBullet = nil
+        b.hidesNumber = false
+        b.number = cancel ? bulletOriginal : (typed ?? bulletOriginal)
+        if b.number != bulletOriginal {
+            if let s = bulletUndoSnapshot { registerUndo(s) }
+            continueCounting(from: b)
+            markChanged()
+        }
+        bulletUndoSnapshot = nil
+        if refocus { window?.makeFirstResponder(self) }
+        tv.removeFromSuperview()
+        if notify { delegate?.canvasSelectionDidChange(self) }
+        needsDisplay = true
     }
 
     // MARK: Text editing (inline)
@@ -654,12 +838,25 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     }
 
     func textDidChange(_ notification: Notification) {
+        if let tv = bulletEditor, let b = editingBullet {
+            if let n = Int(tv.string) { b.number = n }
+            layoutBulletEditor()
+            delegate?.canvasSelectionDidChange(self)   // the panel's number follows along
+            return
+        }
         guard let tv = textEditor, let t = editingText else { return }
         t.text = tv.string
         syncTextEditorAppearance()
     }
 
     func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+        if textView === bulletEditor {
+            switch commandSelector {
+            case #selector(cancelOperation(_:)): finishBulletEditing(cancel: true); return true
+            case #selector(insertNewline(_:)), #selector(insertTab(_:)): finishBulletEditing(); return true
+            default: return false
+            }
+        }
         if commandSelector == #selector(cancelOperation(_:)) {
             commitTextEditing()
             return true
@@ -673,6 +870,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     }
 
     func commitTextEditing() {
+        finishBulletEditing()
         guard let tv = textEditor, let t = editingText else { return }
         t.text = tv.string
         tv.delegate = nil
@@ -702,5 +900,5 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         textUndoSnapshot = nil
     }
 
-    var isEditingText: Bool { textEditor != nil }
+    var isEditingText: Bool { textEditor != nil || bulletEditor != nil }
 }

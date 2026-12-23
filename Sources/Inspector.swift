@@ -133,6 +133,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     private(set) var tool: Tool = .pen
 
     private var toolGrid: ThemedSegments!
+    private let toolName = NSTextField(labelWithString: "")
     private var widthControl: ThemedSegments!
     private let colorGrid = SwatchGrid(swatch: CGSize(width: 34, height: 22), columns: 5)
     private let colorWell = NSColorWell()
@@ -152,6 +153,20 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     private var textSection = NSView()
     private var pixelSection = NSView()
     private var cropSection = NSView()
+    private var spotlightSection = NSView()
+    private let dimSlider = NSSlider(value: 60, minValue: 10, maxValue: 100, target: nil, action: nil)
+    private let dimLabel = NSTextField(labelWithString: "")
+    private var cornerSection = NSView()
+    private let cornerSlider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
+    private let cornerLabel = NSTextField(labelWithString: "")
+    private var bulletSection = NSView()
+    private let bulletLabel = NSTextField(labelWithString: "Number:")
+    private let bulletField = NSTextField()
+    private let bulletStepper = NSStepper()
+    private let bulletSizeControl = ThemedSegments(items: ["XS", "S", "M", "L", "XL"].map { .label($0) },
+                                                   cell: NSSize(width: 45, height: 24))
+    private let bulletColorGrid = SwatchGrid(swatch: CGSize(width: 34, height: 16), columns: 5)
+    private let bulletColorWell = NSColorWell()
     private var selectionSection = NSView()
     private var arrowSection = NSView()
     private var shadowSection: PanelSection!
@@ -233,13 +248,18 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         }
         stack.addArrangedSubview(section("Actions", actionRows, spacing: 7, fold: "actions"))
 
-        // Tools: one bar, three rows of four.
+        // Tools: one bar, four per row.
         let tools = Tool.allCases
         toolGrid = ThemedSegments(items: tools.map { t in t.image.map { .image($0) } ?? .label(t.shortLabel) },
                                   columns: 4, cell: NSSize(width: 54, height: 34), gap: 4, pad: 5,
                                   radius: 10, selectedRadius: Theme.buttonRadius, tips: tools.map { $0.title })
         toolGrid.onSelect = { [weak self] i in self?.toolPicked(i) }
-        stack.addArrangedSubview(section("Tools", [toolGrid], fold: "tools"))
+        toolName.font = .systemFont(ofSize: 13, weight: .semibold)
+        toolName.textColor = Theme.green
+        toolName.alignment = .center
+        toolName.stringValue = tool.name
+        stack.addArrangedSubview(section("Tools", [toolGrid, toolName], fold: "tools"))
+        toolName.widthAnchor.constraint(equalTo: toolGrid.widthAnchor).isActive = true
 
         widthControl = makeWidthControl(thicknesses: [1, 2, 3.5, 5.5, 8]) { [weak self] i in self?.widthPicked(i) }
         widthSection = section("Thickness", [widthControl])
@@ -248,6 +268,64 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         arrowHeadControl.onSelect = { [weak self] i in self?.arrowHeadPicked(i) }
         arrowSection = section("Arrow head", [arrowHeadControl])
         stack.addArrangedSubview(arrowSection)
+
+        cornerSlider.target = self
+        cornerSlider.action = #selector(cornerChanged(_:))
+        cornerSlider.isContinuous = true
+        cornerSlider.trackFillColor = Theme.green
+        cornerSlider.widthAnchor.constraint(equalToConstant: 180).isActive = true
+        cornerLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        let cornerRow = NSStackView(views: [cornerSlider, cornerLabel])
+        cornerRow.spacing = 6
+        cornerSection = section("Corners", [cornerRow])
+        stack.addArrangedSubview(cornerSection)
+
+        dimSlider.target = self
+        dimSlider.action = #selector(dimChanged(_:))
+        dimSlider.isContinuous = true
+        dimSlider.trackFillColor = Theme.green
+        dimSlider.widthAnchor.constraint(equalToConstant: 195).isActive = true
+        dimLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        let dimRow = NSStackView(views: [dimSlider, dimLabel])
+        dimRow.spacing = 6
+        let dimTip = NSTextField(wrappingLabelWithString: "Drag around the area to highlight. Everything outside it gets the grey layer; items you add afterwards stay on top. Click a spotlight to move, reshape or restyle it.")
+        dimTip.font = .systemFont(ofSize: 11)
+        dimTip.textColor = .secondaryLabelColor
+        dimTip.preferredMaxLayoutWidth = contentWidth
+        spotlightSection = section("Grey layer opacity", [dimRow, dimTip])
+        stack.addArrangedSubview(spotlightSection)
+
+        bulletField.alignment = .right
+        bulletField.delegate = self
+        bulletField.toolTip = "1 to 99"
+        bulletField.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        bulletStepper.minValue = Double(BulletAnnotation.range.lowerBound)
+        bulletStepper.maxValue = Double(BulletAnnotation.range.upperBound)
+        bulletStepper.valueWraps = false
+        bulletStepper.target = self
+        bulletStepper.action = #selector(bulletStepped(_:))
+        let numberRow = NSStackView(views: [bulletLabel, bulletField, bulletStepper])
+        numberRow.spacing = 6
+        bulletSizeControl.onSelect = { [weak self] i in
+            guard let self = self else { return }
+            self.style.bulletSize = i
+            self.delegate?.inspector(self, didChange: .bulletSize)
+        }
+        bulletColorGrid.onPick = { [weak self] c in self?.setBulletColor(c) }
+        bulletColorWell.target = self
+        bulletColorWell.action = #selector(bulletWellChanged(_:))
+        bulletColorWell.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        bulletColorWell.heightAnchor.constraint(equalToConstant: 22).isActive = true
+        let bulletColorLabel = NSTextField(labelWithString: "Number colour:")
+        bulletColorLabel.font = .systemFont(ofSize: 12)
+        let bulletColorRow = NSStackView(views: [bulletColorLabel, bulletColorWell])
+        bulletColorRow.spacing = 8
+        let bulletTip = NSTextField(wrappingLabelWithString: "Double-click a bullet to type its number.")
+        bulletTip.font = .systemFont(ofSize: 11)
+        bulletTip.textColor = .secondaryLabelColor
+        bulletTip.preferredMaxLayoutWidth = contentWidth
+        bulletSection = section("Numbered bullet", [numberRow, bulletTip, bulletSizeControl, bulletColorRow, bulletColorGrid])
+        stack.addArrangedSubview(bulletSection)
 
         colorGrid.onPick = { [weak self] c in
             guard let self = self else { return }
@@ -428,6 +506,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     func setTool(_ t: Tool) {
         tool = t
         toolGrid.selectedSegment = t.rawValue
+        toolName.stringValue = t.name
     }
 
     func reflect(_ a: Annotation) {
@@ -445,6 +524,12 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         }
         if let p = a as? PixelateAnnotation { style.pixelBlock = (p.blockSize / p.unit).rounded() }
         if let ar = a as? ArrowAnnotation { style.arrowHead = ar.headSize }
+        if let s = a as? SpotlightAnnotation { style.spotlightDim = s.dim; style.spotlightRounding = s.rounding }
+        if let b = a as? BulletAnnotation {
+            style.bulletNumber = b.number
+            style.bulletColor = b.numberColor
+            style.bulletSize = b.sizeLevel
+        }
         if a.supportsShadow {
             style.shadowEnabled = a.shadowEnabled
             style.shadowLevel = a.shadowLevel
@@ -468,11 +553,87 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         pixelSlider.doubleValue = Double(style.pixelBlock)
         pixelLabel.stringValue = "Block size: \(Int(style.pixelBlock)) pt"
         arrowHeadControl.selectedSegment = style.arrowHead
+        dimSlider.doubleValue = Double(style.spotlightDim * 100)
+        dimLabel.stringValue = "\(Int((style.spotlightDim * 100).rounded()))%"
+        cornerSlider.doubleValue = Double(style.spotlightRounding * 100)
+        syncCornerLabel()
+        syncBulletNumber()
+        bulletSizeControl.selectedSegment = style.bulletSize ?? -1
+        bulletColorGrid.select(color: style.bulletColor)
+        bulletColorWell.color = style.bulletColor
         shadowCheck.state = style.shadowEnabled ? .on : .off
         shadowSizeControl.selectedSegment = style.shadowLevel
         shadowOpacitySlider.doubleValue = Double(style.shadowOpacity * 100)
         shadowOpacityLabel.stringValue = "\(Int((style.shadowOpacity * 100).rounded()))%"
         syncAngleControls()
+    }
+
+    private func syncBulletNumber() {
+        bulletStepper.integerValue = style.bulletNumber
+        if bulletField.currentEditor() == nil { bulletField.stringValue = "\(style.bulletNumber)" }
+    }
+
+    /// With no bullet selected, the number field sets what the next bullet gets.
+    func showNextBullet(_ n: Int) {
+        style.bulletNumber = n
+        syncBulletNumber()
+    }
+
+    /// Keeps the slider on the image's actual grey layer, also after undo.
+    func showDim(_ dim: CGFloat) {
+        style.spotlightDim = dim
+        dimSlider.doubleValue = Double(dim * 100)
+        dimLabel.stringValue = "\(Int((dim * 100).rounded()))%"
+    }
+
+    private func setBulletNumber(_ n: Int) {
+        style.bulletNumber = n
+        syncBulletNumber()
+        delegate?.inspector(self, didChange: .bulletNumber)
+    }
+
+    private func setBulletColor(_ c: NSColor) {
+        style.bulletColor = c
+        bulletColorWell.color = c
+        bulletColorGrid.select(color: c)
+        delegate?.inspector(self, didChange: .bulletColor)
+    }
+
+    @objc private func bulletStepped(_ sender: NSStepper) {
+        // Finish typing first, so the field shows the new value.
+        if bulletField.currentEditor() != nil { window?.makeFirstResponder(nil) }
+        setBulletNumber(sender.integerValue)
+    }
+
+    @objc private func bulletWellChanged(_ sender: NSColorWell) { setBulletColor(sender.color) }
+
+    /// Applies the number while it is typed; anything outside 1–99 is ignored.
+    func controlTextDidChange(_ n: Notification) {
+        guard let f = n.object as? NSTextField, f === bulletField,
+              let v = Int(f.stringValue.trimmingCharacters(in: .whitespaces)), BulletAnnotation.range.contains(v) else { return }
+        setBulletNumber(v)
+    }
+
+    func controlTextDidEndEditing(_ n: Notification) {
+        guard let f = n.object as? NSTextField, f === bulletField else { return }
+        f.stringValue = "\(style.bulletNumber)"
+    }
+
+    private func syncCornerLabel() {
+        let n = Int((style.spotlightRounding * 100).rounded())
+        cornerLabel.stringValue = n == 0 ? "Sharp" : "\(n)%"
+    }
+
+    @objc private func cornerChanged(_ sender: NSSlider) {
+        style.spotlightRounding = CGFloat(sender.doubleValue.rounded() / 100)
+        syncCornerLabel()
+        delegate?.inspector(self, didChange: .spotlightRounding)
+    }
+
+    @objc private func dimChanged(_ sender: NSSlider) {
+        style.spotlightDim = CGFloat(sender.doubleValue.rounded() / 100)
+        dimLabel.stringValue = "\(Int((style.spotlightDim * 100).rounded()))%"
+        delegate?.inspector(self, didChange: .spotlightDim)
     }
 
     /// The circular slider's 0 is at 12 o'clock going clockwise, while angles here start at 3 o'clock.
@@ -551,7 +712,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
 
     func updateVisibility(selection: Annotation?) {
         var showWidth = false, showColor = false, showOutline = false, showText = false, showPixel = false
-        var showArrow = false, showShadow = false
+        var showArrow = false, showShadow = false, showSpotlight = false, showBullet = false
         if let a = selection, tool != .crop {
             showWidth = a.usesWidth
             showColor = a.usesColor
@@ -560,6 +721,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
             showPixel = a is PixelateAnnotation
             showArrow = a is ArrowAnnotation
             showShadow = a.supportsShadow
+            showSpotlight = a is SpotlightAnnotation
+            showBullet = a is BulletAnnotation
         } else {
             switch tool {
             case .pen, .line, .highlighter, .highlightLine, .rectangle, .roundedRect, .ellipse:
@@ -570,6 +733,10 @@ final class InspectorView: NSView, NSComboBoxDelegate {
                 showColor = true; showOutline = true; showText = true; showShadow = true
             case .pixelate:
                 showPixel = true
+            case .spotlight:
+                showWidth = true; showSpotlight = true
+            case .bullet:
+                showColor = true; showOutline = true; showShadow = true; showBullet = true
             case .select, .crop:
                 break
             }
@@ -580,6 +747,10 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         textSection.isHidden = !showText
         pixelSection.isHidden = !showPixel
         arrowSection.isHidden = !showArrow
+        spotlightSection.isHidden = !showSpotlight
+        cornerSection.isHidden = !showSpotlight
+        bulletSection.isHidden = !showBullet
+        bulletLabel.stringValue = selection is BulletAnnotation ? "Number:" : "Next number:"
         shadowSection.isHidden = !showShadow
         cropSection.isHidden = tool != .crop
         selectionSection.isHidden = selection == nil || tool == .crop

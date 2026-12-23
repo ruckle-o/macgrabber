@@ -33,6 +33,8 @@
 - Arrows with a tapered shaft, small/medium/large heads and an optional outline
 - Text in any installed font (defaults to bold Arial), with an optional coloured outline
 - Pixelate areas with an adjustable block size
+- **Spotlight** an area: it stays clear with a white border, with sharp or rounded corners, while an adjustable grey layer covers the rest
+- **Numbered bullets** (1–99) that count up as you place them, with separate circle and number colours
 - Drop shadows with adjustable size, opacity and angle
 - 5 thickness presets, 10 preset colours plus a custom colour picker
 - Crop, resize the whole image, unlimited undo/redo
@@ -111,7 +113,7 @@ See [INSTALL.txt](INSTALL.txt) (also included in the DMG) for the full user guid
 | ⌃⌥⌘T | Capture text (OCR) — the text is also copied to the clipboard |
 | ⌃⌥⌘D | Quick Save to folder (configurable in Settings) |
 
-In the editor: **V** select · **P** pen · **L** line · **H** highlighter · **U** straight highlighter · **R** rectangle · **Q** rounded rectangle · **O** circle · **A** arrow · **T** text · **X** pixelate · **C** crop. Hold **Shift** for 45° lines and perfect squares/circles; **⌘-click** selects an item with any tool.
+In the editor: **V** select · **P** pen · **L** line · **H** highlighter · **U** straight highlighter · **R** rectangle · **Q** rounded rectangle · **O** circle · **A** arrow · **T** text · **X** pixelate · **C** crop · **F** spotlight · **N** numbered bullet. Hold **Shift** for 45° lines and perfect squares/circles; **⌘-click** selects an item with any tool.
 
 ## Settings
 
@@ -135,6 +137,7 @@ Sources/
   EditorWindowController.swift Editor window, commands, resize sheet
   CanvasView.swift             Drawing surface: tools, selection, handles, undo, crop
   Annotations.swift            Annotation types (strokes, lines, arrows, shapes, text, pixelate)
+  Callouts.swift               Spotlight with its grey layer, and numbered bullets
   Inspector.swift              The left-hand tool and style panel
   Exporter.swift               Save, copy and print
   TextRecognition.swift        OCR and the recognised-text window

@@ -150,7 +150,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
     @objc func cropTool(_ sender: Any?) { select(tool: .crop) }
 
     @objc func extractText(_ sender: Any?) {
-        guard var img = canvas.renderFinal(watermarked: false) else { return }   // OCR: leave the stamp out
+        guard var img = canvas.renderFinal(watermarked: false, spotlights: false) else { return }   // OCR: leave the stamp and grey layer out
         if canvas.tool == .crop, let r = canvas.cropRect, r.width > 4, r.height > 4, let c = img.cropping(to: r.integral) {
             img = c
         }
@@ -183,11 +183,15 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
         if let s = canvas.selected {
             inspector.reflect(s)
             canvas.style = inspector.style
+        } else {
+            inspector.showNextBullet(canvas.nextBullet)
         }
         inspector.updateVisibility(selection: canvas.selected)
     }
 
     func canvasDidChange(_ canvas: CanvasView) {
+        if canvas.selected == nil { inspector.showNextBullet(canvas.nextBullet) }
+        if let s = canvas.annotations.lazy.compactMap({ $0 as? SpotlightAnnotation }).first { inspector.showDim(s.dim) }
         window?.isDocumentEdited = canvas.isDirty
         inspector.setUndoState(canUndo: canvas.canUndo, canRedo: canvas.canRedo)
     }
