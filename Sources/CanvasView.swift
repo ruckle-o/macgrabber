@@ -166,6 +166,10 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             if let b = a as? BulletAnnotation, let i = s.bulletSize { b.diameter = BulletAnnotation.diameters[i] * b.unit }
         case .spotlightRounding:
             if let sp = a as? SpotlightAnnotation { sp.rounding = s.spotlightRounding }
+        case .spotlightLine:
+            if let sp = a as? SpotlightAnnotation { sp.showsLine = s.spotlightLine }
+        case .spotlightColor:
+            if let sp = a as? SpotlightAnnotation { sp.color = s.spotlightColor }
         case .spotlightDim:
             break   // handled above
         }
@@ -450,6 +454,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             let dim = annotations.lazy.compactMap { ($0 as? SpotlightAnnotation)?.dim }.first ?? s.spotlightDim
             let spot = SpotlightAnnotation(rect: CGRect(origin: p, size: .zero), dim: dim, widthLevel: s.widthLevel, unit: unit)
             spot.rounding = s.spotlightRounding
+            spot.showsLine = s.spotlightLine
+            spot.color = s.spotlightColor
             a = spot
         case .bullet:
             a = BulletAnnotation(center: p, diameter: BulletAnnotation.diameters[s.bulletSize ?? 2] * unit, number: nextBullet,

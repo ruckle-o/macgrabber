@@ -2,7 +2,7 @@ import AppKit
 
 // MARK: - Spotlight
 
-/// A highlighted area: it stays clear with a white border while a grey layer covers the rest
+/// A highlighted area: it stays clear, with an optional line around it, while a grey layer covers the rest
 /// of the image. All spotlights in an image share one grey layer (see `drawItems`).
 final class SpotlightAnnotation: Annotation {
     var rect: CGRect
@@ -10,6 +10,8 @@ final class SpotlightAnnotation: Annotation {
     var dim: CGFloat
     /// Corner rounding, 0 (sharp) … 1 (as round as the shape allows). Relative, so it survives reshaping.
     var rounding: CGFloat = 0
+    /// Whether the line around the area is drawn, in `color`.
+    var showsLine = true
 
     static let layerColor = NSColor(srgbRed: 0.15, green: 0.15, blue: 0.16, alpha: 1)
 
@@ -28,6 +30,7 @@ final class SpotlightAnnotation: Annotation {
         let a = SpotlightAnnotation(rect: rect, dim: dim, widthLevel: widthLevel, unit: unit)
         a.copyCommon(from: self)
         a.rounding = rounding
+        a.showsLine = showsLine
         return a
     }
 
@@ -37,9 +40,12 @@ final class SpotlightAnnotation: Annotation {
         return CGPath(roundedRect: rect, cornerWidth: r, cornerHeight: r, transform: nil)
     }
 
-    /// The border only; the grey layer is drawn once for all spotlights.
+    override var selectionFrame: CGRect { showsLine ? super.selectionFrame : rect }
+
+    /// The line only; the grey layer is drawn once for all spotlights.
     override func draw(_ ctx: CGContext, renderer: Renderer) {
-        strokePath(ctx, path, color: .white, width: lineWidth, cap: .butt, join: .miter)
+        guard showsLine else { return }
+        strokePath(ctx, path, color: color, width: lineWidth, cap: .butt, join: .miter)
     }
 
     /// Only the border counts as a hit, so items inside the clear area stay easy to click.

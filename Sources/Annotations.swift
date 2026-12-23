@@ -179,6 +179,8 @@ struct Style {
     var shadowAngle: CGFloat = 45   // direction the shadow falls, degrees clockwise from right
     var spotlightDim: CGFloat = 0.6 // opacity of the grey layer around spotlights
     var spotlightRounding: CGFloat = 0
+    var spotlightLine = true
+    var spotlightColor: NSColor = Presets.colors[9]
     var bulletNumber = 1
     var bulletColor: NSColor = Presets.colors[9]
     var bulletSize: Int? = 2        // nil after resizing by hand
@@ -186,7 +188,7 @@ struct Style {
 
 enum StyleField {
     case color, width, outlineEnabled, outlineColor, outlineLevel, font, pixel, arrowHead, shadow
-    case spotlightDim, spotlightRounding, bulletNumber, bulletColor, bulletSize
+    case spotlightDim, spotlightRounding, spotlightLine, spotlightColor, bulletNumber, bulletColor, bulletSize
 }
 
 extension Presets {

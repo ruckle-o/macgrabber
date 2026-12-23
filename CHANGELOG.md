@@ -2,6 +2,11 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.7.0] — 2026-12-23
+
+### Added
+- Spotlight: the line around the area can be switched off, or given any of the preset colours or a custom one.
+
 ## [1.6.1] — 2026-12-23
 
 ### Changed

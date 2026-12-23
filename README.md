@@ -33,7 +33,7 @@
 - Arrows with a tapered shaft, small/medium/large heads and an optional outline
 - Text in any installed font (defaults to bold Arial), with an optional coloured outline
 - Pixelate areas with an adjustable block size
-- **Spotlight** an area: it stays clear with a white border, with sharp or rounded corners, while an adjustable grey layer covers the rest
+- **Spotlight** an area: it stays clear, with sharp or rounded corners and an optional line in any colour, while an adjustable grey layer covers the rest
 - **Numbered bullets** (1–99) that count up as you place them, with separate circle and number colours
 - Drop shadows with adjustable size, opacity and angle
 - 5 thickness presets, 10 preset colours plus a custom colour picker

@@ -154,6 +154,11 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     private let dimSlider = NSSlider(value: 60, minValue: 10, maxValue: 100, target: nil, action: nil)
     private let dimLabel = NSTextField(labelWithString: "")
     private var cornerSection = NSView()
+    private var lineSection = NSView()
+    private var lineColorRow = NSView()
+    private let lineCheck = ThemedCheckbox(title: "Show line")
+    private let lineColorGrid = SwatchGrid(swatch: CGSize(width: 34, height: 22), columns: 5)
+    private let lineColorWell = NSColorWell()
     private let cornerSlider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let cornerLabel = NSTextField(labelWithString: "")
     private var bulletSection = NSView()
@@ -260,6 +265,21 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         toolName.stringValue = tool.name
         stack.addArrangedSubview(section("Tools", [toolGrid, toolName], fold: "tools"))
         toolName.widthAnchor.constraint(equalTo: toolGrid.widthAnchor).isActive = true
+
+        lineCheck.target = self
+        lineCheck.action = #selector(lineToggled(_:))
+        lineColorGrid.onPick = { [weak self] c in self?.setLineColor(c) }
+        lineColorWell.target = self
+        lineColorWell.action = #selector(lineWellChanged(_:))
+        lineColorWell.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        lineColorWell.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        let lineColorLabel = NSTextField(labelWithString: "Custom colour:")
+        lineColorLabel.font = .systemFont(ofSize: 12)
+        let lineRow = NSStackView(views: [lineColorLabel, lineColorWell])
+        lineRow.spacing = 8
+        lineColorRow = lineRow
+        lineSection = section("Line", [lineCheck, lineColorGrid, lineColorRow])
+        stack.addArrangedSubview(lineSection)
 
         widthControl = makeWidthControl(thicknesses: [1, 2, 3.5, 5.5, 8]) { [weak self] i in self?.widthPicked(i) }
         widthSection = section("Thickness", [widthControl])
@@ -530,7 +550,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         }
         if let p = a as? PixelateAnnotation { style.pixelBlock = (p.blockSize / p.unit).rounded() }
         if let ar = a as? ArrowAnnotation { style.arrowHead = ar.headSize }
-        if let s = a as? SpotlightAnnotation { style.spotlightDim = s.dim; style.spotlightRounding = s.rounding }
+        if let s = a as? SpotlightAnnotation { style.spotlightDim = s.dim; style.spotlightRounding = s.rounding
+            style.spotlightLine = s.showsLine; style.spotlightColor = s.color }
         if let b = a as? BulletAnnotation {
             style.bulletNumber = b.number
             style.bulletColor = b.numberColor
@@ -563,6 +584,9 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         dimLabel.stringValue = "\(Int((style.spotlightDim * 100).rounded()))%"
         cornerSlider.doubleValue = Double(style.spotlightRounding * 100)
         syncCornerLabel()
+        lineCheck.state = style.spotlightLine ? .on : .off
+        lineColorGrid.select(color: style.spotlightColor)
+        lineColorWell.color = style.spotlightColor
         syncBulletNumber()
         bulletSizeControl.selectedSegment = style.bulletSize ?? -1
         bulletColorGrid.select(color: style.bulletColor)
@@ -635,6 +659,28 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         syncCornerLabel()
         delegate?.inspector(self, didChange: .spotlightRounding)
     }
+
+    @objc private func lineToggled(_ sender: NSButton) {
+        style.spotlightLine = sender.state == .on
+        syncLineOptions()
+        delegate?.inspector(self, didChange: .spotlightLine)
+    }
+
+    /// Colour and thickness only matter while the line is shown.
+    private func syncLineOptions() {
+        lineColorGrid.isHidden = !style.spotlightLine
+        lineColorRow.isHidden = !style.spotlightLine
+        widthSection.isHidden = !style.spotlightLine
+    }
+
+    private func setLineColor(_ c: NSColor) {
+        style.spotlightColor = c
+        lineColorWell.color = c
+        lineColorGrid.select(color: c)
+        delegate?.inspector(self, didChange: .spotlightColor)
+    }
+
+    @objc private func lineWellChanged(_ sender: NSColorWell) { setLineColor(sender.color) }
 
     @objc private func dimChanged(_ sender: NSSlider) {
         style.spotlightDim = CGFloat(sender.doubleValue.rounded() / 100)
@@ -755,6 +801,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         arrowSection.isHidden = !showArrow
         spotlightSection.isHidden = !showSpotlight
         cornerSection.isHidden = !showSpotlight
+        lineSection.isHidden = !showSpotlight
+        if showSpotlight { syncLineOptions() }
         bulletSection.isHidden = !showBullet
         bulletLabel.stringValue = selection is BulletAnnotation ? "Number:" : "Next number:"
         shadowSection.isHidden = !showShadow

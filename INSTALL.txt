@@ -1,4 +1,4 @@
-MacGrabber 1.6 — Installation
+MacGrabber 1.7 — Installation
 =============================
 
 Requirements: macOS 13 Ventura or later, Apple silicon or Intel.
