@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MacGrabber: screen capture and annotation for Mac</title>
+<meta name="description" content="A free, open source menu bar app for Mac. Capture your screen, mark it up, copy out the text, and save or share the result.">
+<meta name="theme-color" content="#170a29">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MacGrabber">
+<meta property="og:description" content="Capture your Mac's screen, mark it up and copy out the text. Free and open source.">
+<meta property="og:url" content="https://ruckle-o.github.io/macgrabber/">
+<meta property="og:image" content="https://ruckle-o.github.io/macgrabber/assets/share.png">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header class="hero">
+    <h1 class="capture">
+      <img src="assets/logo.webp" width="1800" height="602" alt="MacGrabber" fetchpriority="high">
+      <span class="marquee" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </h1>
+    <div class="intro">
+      <p>MacGrabber is a screen capture app that lives in your Mac’s menu bar. Grab a region, a window or the whole screen, then mark it up in the editor, copy out the text, and save or print the result. It’s free and open source, and your captures stay on your Mac.</p>
+      <a class="button" href="https://github.com/ruckle-o/macgrabber">Download from GitHub</a>
+    </div>
+  </header>
+
+  <section class="features" aria-label="Features">
+    <article>
+      <h2>Grab <span class="demo-region">any part<span class="marquee" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span> of the screen</h2>
+      <p>Drag out a region, pick a window, or take every display at once. Set a timer of 3, 5 or 10 seconds to get things in place first.</p>
+    </article>
+    <article>
+      <h2>Point at <span class="demo-arrow">the problem<svg viewBox="0 0 200 60" aria-hidden="true"><path d="M198 50 L58 25 L61 11 L4 21 L52 54 L55 40 Z"/></svg></span></h2>
+      <p>Add arrows, shapes, highlights, text and numbered bullets. Everything stays movable and recolourable until you save.</p>
+    </article>
+    <article>
+      <h2>Pixelate the <span class="demo-pixels">private bits</span></h2>
+      <p>Cover names, addresses and account numbers before you share. You choose how big the blocks are.</p>
+    </article>
+    <article class="spotlight">
+      <h2>Spotlight <span class="demo-light">what matters</span></h2>
+      <p>Keep one area clear and lay grey over the rest, so people look where you want them to.</p>
+    </article>
+    <article>
+      <h2>Copy <span class="demo-text">the text</span> out of a picture</h2>
+      <p>Text recognition runs on your Mac, not on a server. Copy the words, or save them as a Word, PDF or Markdown file.</p>
+    </article>
+  </section>
+
+  <section class="editor" aria-labelledby="editor-title">
+    <h2 id="editor-title">The editor keeps every tool in one panel</h2>
+    <div class="editor-body">
+      <div class="shot">
+        <img src="assets/editor.webp" width="1100" height="968" loading="lazy" alt="The MacGrabber editor: a dark panel of green-outlined buttons, drawing tools and colour swatches on the left, with the captured image on the right.">
+        <span class="pin" style="top:13.4%" aria-hidden="true">1</span>
+        <span class="pin" style="top:33.6%" aria-hidden="true">2</span>
+        <span class="pin" style="top:62.7%" aria-hidden="true">3</span>
+        <span class="pin" style="top:93%" aria-hidden="true">4</span>
+      </div>
+      <ol>
+        <li><strong>Actions</strong> Crop, resize, extract text, copy, print or save. Undo goes back as far as you need.</li>
+        <li><strong>Tools</strong> Pen, lines, highlighters, shapes, arrows, text and pixelate, each with a one-key shortcut.</li>
+        <li><strong>Colour and outline</strong> Ten preset colours, or pick your own for the line and its outline.</li>
+        <li><strong>Drop shadow</strong> Lift a mark off a busy background. Set the size, opacity and angle.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="download" aria-labelledby="download-title">
+    <img src="assets/icon.webp" width="480" height="480" loading="lazy" alt="">
+    <div>
+      <h2 id="download-title">Get MacGrabber</h2>
+      <p>Runs on macOS 13 Ventura or later, on both Apple silicon and Intel Macs.</p>
+      <a class="button" href="https://github.com/ruckle-o/macgrabber">Download from GitHub</a>
+      <p class="note">On the GitHub page, open the <a href="https://github.com/ruckle-o/macgrabber/releases/latest">latest release</a> and download the DMG. macOS blocks the first launch because the app isn’t notarised by Apple; the <a href="https://github.com/ruckle-o/macgrabber#installing">install steps</a> show how to allow it.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <p>Made by Oskar Ruckle. Free software under the <a href="https://github.com/ruckle-o/macgrabber/blob/main/LICENSE">GNU GPL v3</a>.</p>
+</footer>
+<script src="pixelate.js" defer></script>
+</body>
+</html>
