@@ -73,6 +73,45 @@ enum ScreenCapture {
         legacyWindow(completion: completion)
     }
 
+    /// Captures the window being worked in, without asking. Returns false if there is none.
+    static func captureActiveWindow(completion: @escaping ((CGImage, CGFloat)?) -> Void) -> Bool {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        guard let id = activeWindow(in: list ?? [], frontPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                                    ownPID: ProcessInfo.processInfo.processIdentifier) else { return false }
+        if #available(macOS 14.0, *) {
+            SCKCapture.window(id, completion: completion)
+        } else {
+            let url = tempURL()
+            run(["-x", "-o", "-l", "\(id)", url.path]) { _ in completion(take(url)) }
+        }
+        return true
+    }
+
+    /// Picks the front app's front-most window from a front-to-back window list.
+    /// With MacGrabber itself in front, that is the top window of any other app.
+    static func activeWindow(in list: [[String: Any]], frontPID: pid_t?, ownPID: pid_t) -> CGWindowID? {
+        struct Window { let id: CGWindowID, frame: CGRect, titled: Bool, pid: Int }
+        let all: [Window] = list.compactMap { info in
+            guard (info[kCGWindowLayer as String] as? Int) == 0,
+                  let pid = info[kCGWindowOwnerPID as String] as? Int, pid != Int(ownPID),
+                  let num = info[kCGWindowNumber as String] as? Int,
+                  let b = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: b), frame.width > 30, frame.height > 30,
+                  (info[kCGWindowAlpha as String] as? Double ?? 1) > 0 else { return nil }
+            return Window(id: CGWindowID(num), frame: frame, titled: !(info[kCGWindowName as String] as? String ?? "").isEmpty, pid: pid)
+        }
+        let pid = frontPID == ownPID ? all.first?.pid : frontPID.map { Int($0) }
+        let windows = all.filter { $0.pid == pid }
+        guard let first = windows.first else { return nil }
+        if first.titled { return first.id }
+        // Sheets, link previews and the like are untitled windows on top of the real one.
+        let middle = CGPoint(x: first.frame.midX, y: first.frame.midY)
+        let parent = windows.first {
+            $0.titled && $0.frame.contains(middle) && $0.frame.width >= first.frame.width && $0.frame.height >= first.frame.height
+        }
+        return (parent ?? first).id
+    }
+
     static func captureDisplay(_ index: Int, completion: @escaping ((CGImage, CGFloat)?) -> Void) {
         if #available(macOS 14.0, *) {
             let ds = displays()

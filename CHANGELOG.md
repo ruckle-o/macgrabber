@@ -2,6 +2,13 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.9.0] — 2026-12-24
+
+### Added
+- **Symbols** tool (S): click to place one of 76 SF Symbols, grouped as Edit, Human, Devices, Connectivity, Media and Shapes. Any preset or custom colour, five sizes and drop shadow. Symbols that need a newer macOS than the Mac has are left out.
+- Spotlight: a slider that blurs everything outside the spotlight. The grey layer can now be turned all the way off, so you can use grey, blur or both.
+- Quick Save: a new **Active window** choice saves the window you are working in right away, without clicking it.
+
 ## [1.8.0] — 2026-12-23
 
 ### Added

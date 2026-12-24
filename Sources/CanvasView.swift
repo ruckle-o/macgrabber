@@ -117,9 +117,14 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
     }
 
     func applyStyle(_ field: StyleField) {
-        if field == .spotlightDim { applySpotlightDim(); return }
+        if field == .spotlightDim || field == .spotlightBlur { applySpotlightLayer(field); return }
         if field == .bulletNumber, !(selected is BulletAnnotation) {
             nextBullet = style.bulletNumber
+            return
+        }
+        // With the Symbols tool, a pick is for the next symbol; it doesn't replace the one just placed.
+        if field == .symbolName, tool == .symbol {
+            selected = nil
             return
         }
         let wasEditingBullet = editingBullet != nil
@@ -166,11 +171,15 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             if let sp = a as? SpotlightAnnotation { sp.showsLine = s.spotlightLine }
         case .spotlightColor:
             if let sp = a as? SpotlightAnnotation { sp.color = s.spotlightColor }
+        case .symbolName:
+            if let sy = a as? SymbolAnnotation { sy.name = s.symbolName }
+        case .symbolSize:
+            if let sy = a as? SymbolAnnotation, let i = s.symbolSize { sy.size = SymbolAnnotation.sizes[i] * sy.unit }
         case .shapeRounding:
             if let sh = a as? ShapeAnnotation, sh.kind == .rounded { sh.rounding = s.shapeRounding }
         case .shapeFilled:
             if let sh = a as? ShapeAnnotation { sh.filled = s.shapeFilled }
-        case .spotlightDim:
+        case .spotlightDim, .spotlightBlur:
             break   // handled above
         }
         if let t = editingText, t === a { syncTextEditorAppearance() }
@@ -183,14 +192,16 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         nextBullet = min(BulletAnnotation.range.upperBound, b.number + 1)
     }
 
-    /// The grey layer is shared, so its opacity applies to every spotlight, selected or not.
-    private func applySpotlightDim() {
+    /// The grey layer and blur are shared, so they apply to every spotlight, selected or not.
+    private func applySpotlightLayer(_ field: StyleField) {
         let spots = annotations.compactMap { $0 as? SpotlightAnnotation }
         guard let first = spots.first else { return }
-        let coalesce = lastStyleField == .spotlightDim && lastStyleTarget === first && Date().timeIntervalSince(lastStyleTime) < 1.2
+        let coalesce = lastStyleField == field && lastStyleTarget === first && Date().timeIntervalSince(lastStyleTime) < 1.2
         if !coalesce { registerUndo(snapshot()) }
-        lastStyleField = .spotlightDim; lastStyleTarget = first; lastStyleTime = Date()
-        for s in spots { s.dim = style.spotlightDim }
+        lastStyleField = field; lastStyleTarget = first; lastStyleTime = Date()
+        for s in spots {
+            if field == .spotlightDim { s.dim = style.spotlightDim } else { s.blur = style.spotlightBlur }
+        }
         markChanged()
     }
 
@@ -450,9 +461,11 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         case .arrow: a = ArrowAnnotation(start: p, end: p, color: s.color, widthLevel: s.widthLevel, unit: unit)
         case .pixelate: a = PixelateAnnotation(rect: CGRect(origin: p, size: .zero), blockSize: s.pixelBlock * unit, unit: unit)
         case .spotlight:
-            // Join the existing grey layer rather than changing its opacity.
-            let dim = annotations.lazy.compactMap { ($0 as? SpotlightAnnotation)?.dim }.first ?? s.spotlightDim
-            let spot = SpotlightAnnotation(rect: CGRect(origin: p, size: .zero), dim: dim, widthLevel: s.widthLevel, unit: unit)
+            // Join the existing grey layer and blur rather than changing them.
+            let other = annotations.lazy.compactMap { $0 as? SpotlightAnnotation }.first
+            let spot = SpotlightAnnotation(rect: CGRect(origin: p, size: .zero), dim: other?.dim ?? s.spotlightDim,
+                                           widthLevel: s.widthLevel, unit: unit)
+            spot.blur = other?.blur ?? s.spotlightBlur
             spot.rounding = s.spotlightRounding
             spot.showsLine = s.spotlightLine
             spot.color = s.spotlightColor
@@ -460,6 +473,9 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         case .bullet:
             a = BulletAnnotation(center: p, diameter: BulletAnnotation.diameters[s.bulletSize ?? 2] * unit, number: nextBullet,
                                  numberColor: s.bulletColor, color: s.color, unit: unit)
+        case .symbol:
+            a = SymbolAnnotation(center: p, name: s.symbolName, size: SymbolAnnotation.sizes[s.symbolSize ?? 2] * unit,
+                                 color: s.color, unit: unit)
         default: a = nil
         }
         if let a = a, a.supportsOutline {
@@ -608,6 +624,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             didModify = true   // a plain click is enough to place a bullet
             nextBullet = min(BulletAnnotation.range.upperBound, nextBullet + 1)
         }
+        if a is SymbolAnnotation { didModify = true }   // likewise
         annotations.append(a)
         drag = .creating(a, p)
         needsDisplay = true
@@ -638,6 +655,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
                 sp.rect = rectFrom(start, p, square: shift)
             case let b as BulletAnnotation:
                 b.center = p
+            case let sy as SymbolAnnotation:
+                sy.center = p
             default: break
             }
             didModify = true

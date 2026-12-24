@@ -3,7 +3,7 @@ import AppKit
 // MARK: - Tools & presets
 
 enum Tool: Int, CaseIterable {
-    case select, pen, line, highlighter, highlightLine, rectangle, roundedRect, ellipse, arrow, text, pixelate, spotlight, bullet, crop
+    case select, pen, line, highlighter, highlightLine, rectangle, roundedRect, ellipse, arrow, text, pixelate, spotlight, bullet, symbol, crop
 
     var title: String {
         switch self {
@@ -21,6 +21,7 @@ enum Tool: Int, CaseIterable {
         case .crop: return "Crop (C)"
         case .spotlight: return "Spotlight: highlight an area (F)"
         case .bullet: return "Numbered Bullet (N)"
+        case .symbol: return "Symbol (S)"
         }
     }
 
@@ -41,6 +42,7 @@ enum Tool: Int, CaseIterable {
         case .crop: return "Crop"
         case .spotlight: return "Spotlight"
         case .bullet: return "Numbered Bullet"
+        case .symbol: return "Symbols"
         }
     }
 
@@ -60,6 +62,7 @@ enum Tool: Int, CaseIterable {
         case .crop: return "c"
         case .spotlight: return "f"
         case .bullet: return "n"
+        case .symbol: return "s"
         }
     }
 
@@ -79,6 +82,7 @@ enum Tool: Int, CaseIterable {
         case .crop: return ["crop"]
         case .spotlight: return ["flashlight.on.fill"]
         case .bullet: return ["1.circle.fill"]
+        case .symbol: return ["face.smiling"]
         }
     }
 
@@ -98,6 +102,7 @@ enum Tool: Int, CaseIterable {
         case .crop: return "Crop"
         case .spotlight: return "Spot"
         case .bullet: return "1"
+        case .symbol: return "Sym"
         }
     }
 
@@ -178,11 +183,14 @@ struct Style {
     var shadowOpacity: CGFloat = 0.5
     var shadowAngle: CGFloat = 45   // direction the shadow falls, degrees clockwise from right
     var spotlightDim: CGFloat = 0.6 // opacity of the grey layer around spotlights
+    var spotlightBlur: CGFloat = 0  // blur of everything outside spotlights, 0…1
     var spotlightRounding: CGFloat = 0
     var spotlightLine = true
     var spotlightColor: NSColor = Presets.colors[9]
     var shapeRounding: CGFloat = 0.25   // corners of rounded rectangles
     var shapeFilled = false
+    var symbolName = "checkmark.circle.fill"
+    var symbolSize: Int? = 2        // nil after resizing by hand
     var bulletNumber = 1
     var bulletColor: NSColor = Presets.colors[9]
     var bulletSize: Int? = 2        // nil after resizing by hand
@@ -190,8 +198,8 @@ struct Style {
 
 enum StyleField {
     case color, width, outlineEnabled, outlineColor, outlineLevel, font, pixel, arrowHead, shadow
-    case spotlightDim, spotlightRounding, spotlightLine, spotlightColor, bulletNumber, bulletColor, bulletSize
-    case shapeRounding, shapeFilled
+    case spotlightDim, spotlightBlur, spotlightRounding, spotlightLine, spotlightColor, bulletNumber, bulletColor, bulletSize
+    case shapeRounding, shapeFilled, symbolName, symbolSize
 }
 
 extension Presets {
@@ -207,8 +215,35 @@ extension Presets {
 final class Renderer {
     let base: CGImage
     private var cache: [String: (CGImage, CGRect)] = [:]
+    private var blurCache: (key: String, image: CGImage)?
+    private static let ciContext = CIContext(options: [.workingColorSpace: NSNull()])
 
     init(base: CGImage) { self.base = base }
+
+    /// The image with `items` on it, Gaussian-blurred by `sigma` pixels.
+    func blurred(with items: [Annotation], sigma: CGFloat) -> CGImage? {
+        let key = "\(sigma)|" + items.map { $0.fingerprint }.joined(separator: "|")
+        if let hit = blurCache, hit.key == key { return hit.image }
+        // A strong blur has no fine detail left, so it is made at a reduced size, which is much faster.
+        let k = min(1, 4 / sigma)
+        let w = max(1, Int((CGFloat(base.width) * k).rounded())), h = max(1, Int((CGFloat(base.height) * k).rounded()))
+        guard let ctx = makeBitmapContext(width: w, height: h) else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(h))
+        ctx.scaleBy(x: CGFloat(w) / CGFloat(base.width), y: -CGFloat(h) / CGFloat(base.height))
+        ctx.interpolationQuality = .high
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
+        drawImage(ctx, base, in: CGRect(x: 0, y: 0, width: base.width, height: base.height))
+        for a in items { a.render(ctx, renderer: self) }
+        NSGraphicsContext.restoreGraphicsState()
+        guard let sharp = ctx.makeImage() else { return nil }
+        // Extending the edges first keeps the blur from fading out along the border.
+        let ci = CIImage(cgImage: sharp).clampedToExtent().applyingGaussianBlur(sigma: Double(sigma * k))
+        guard let out = Renderer.ciContext.createCGImage(ci, from: CGRect(x: 0, y: 0, width: w, height: h),
+                                                         format: .RGBA8, colorSpace: sRGBSpace) else { return nil }
+        blurCache = (key, out)
+        return out
+    }
 
     func pixelated(rect: CGRect, block: CGFloat) -> (CGImage, CGRect)? {
         let r = rect.integral.intersection(CGRect(x: 0, y: 0, width: base.width, height: base.height))
@@ -306,6 +341,17 @@ class Annotation {
         body()
         ctx.endTransparencyLayer()
         ctx.restoreGState()
+    }
+
+    /// Everything that decides how the item looks, to tell whether a cached drawing of it is still right.
+    var fingerprint: String {
+        var parts: [String] = []
+        var m: Mirror? = Mirror(reflecting: self)
+        while let level = m {
+            for c in level.children where c.label != "cache" { parts.append("\(c.value)") }
+            m = level.superclassMirror
+        }
+        return parts.joined(separator: ",")
     }
 
     var bounds: CGRect { .zero }

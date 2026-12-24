@@ -194,7 +194,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, Canvas
 
     func canvasDidChange(_ canvas: CanvasView) {
         if canvas.selected == nil { inspector.showNextBullet(canvas.nextBullet) }
-        if let s = canvas.annotations.lazy.compactMap({ $0 as? SpotlightAnnotation }).first { inspector.showDim(s.dim) }
+        if let s = canvas.annotations.lazy.compactMap({ $0 as? SpotlightAnnotation }).first { inspector.showLayer(dim: s.dim, blur: s.blur) }
         window?.isDocumentEdited = canvas.isDirty
         inspector.setUndoState(canUndo: canvas.canUndo, canRedo: canvas.canRedo)
     }

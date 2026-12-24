@@ -33,8 +33,9 @@
 - Arrows with a tapered shaft, small/medium/large heads and an optional outline
 - Text in any installed font (defaults to bold Arial), with an optional coloured outline
 - Pixelate areas with an adjustable block size
-- **Spotlight** an area: it stays clear, with sharp or rounded corners and an optional line in any colour, while an adjustable grey layer covers the rest
+- **Spotlight** an area: it stays clear, with sharp or rounded corners and an optional line in any colour, while the rest gets an adjustable grey layer, a Gaussian blur, or both
 - **Numbered bullets** (1–99) that count up as you place them, with separate circle and number colours
+- **Symbols**: 76 SF Symbols in six groups (Edit, Human, Devices, Connectivity, Media, Shapes), in any colour. Symbols that need a newer macOS than yours are left out
 - Drop shadows with adjustable size, opacity and angle
 - 5 thickness presets, 10 preset colours plus a custom colour picker
 - Crop, resize the whole image, unlimited undo/redo
@@ -113,7 +114,7 @@ See [INSTALL.txt](INSTALL.txt) (also included in the DMG) for the full user guid
 | ⌃⌥⌘T | Capture text (OCR) — the text is also copied to the clipboard |
 | ⌃⌥⌘D | Quick Save to folder (configurable in Settings) |
 
-In the editor: **V** select · **P** pen · **L** line · **H** highlighter · **U** straight highlighter · **R** rectangle · **Q** rounded rectangle · **O** circle · **A** arrow · **T** text · **X** pixelate · **C** crop · **F** spotlight · **N** numbered bullet. Hold **Shift** for 45° lines and perfect squares/circles; **⌘-click** selects an item with any tool.
+In the editor: **V** select · **P** pen · **L** line · **H** highlighter · **U** straight highlighter · **R** rectangle · **Q** rounded rectangle · **O** circle · **A** arrow · **T** text · **X** pixelate · **C** crop · **F** spotlight · **N** numbered bullet · **S** symbol. Hold **Shift** for 45° lines and perfect squares/circles; **⌘-click** selects an item with any tool.
 
 ## Settings
 
@@ -121,7 +122,7 @@ In the editor: **V** select · **P** pen · **L** line · **H** highlighter · *
 
 Open from the menu-bar icon › **Settings…** (or ⌘, in the editor) to set up:
 
-- **Quick Save**: the folder, file format, quality, what to capture and the shortcut.
+- **Quick Save**: the folder, file format, quality, what to capture (entire screen, a region, a window you click, or the active window without clicking) and the shortcut.
 - **Watermark**: a PNG or GIF (transparency is kept) stamped in one or more corners of every capture, a set number of pixels from the edges. Images larger than 200 × 200 pixels are scaled down to fit. The watermark shows in the editor and is included when you save, copy or print, and in Quick Save files; it is left out of text recognition. Images you open from a file or the clipboard are not stamped.
 - **Menu bar icon**: the colour MG logo, or a simple one-colour symbol.
 - **Updates**: check GitHub for a new version at launch and every 24 hours (on by default). A new version appears in the menu bar menu with a download link; nothing is installed automatically.
@@ -137,7 +138,8 @@ Sources/
   EditorWindowController.swift Editor window, commands, resize sheet
   CanvasView.swift             Drawing surface: tools, selection, handles, undo, crop
   Annotations.swift            Annotation types (strokes, lines, arrows, shapes, text, pixelate)
-  Callouts.swift               Spotlight with its grey layer, and numbered bullets
+  Callouts.swift               Spotlight with its grey layer and blur, and numbered bullets
+  Symbols.swift                The SF Symbols on offer, and drawing them in one colour
   Inspector.swift              The left-hand tool and style panel
   Exporter.swift               Save, copy and print
   TextRecognition.swift        OCR and the recognised-text window

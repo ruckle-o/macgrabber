@@ -88,6 +88,24 @@ enum SCKCapture {
         }
     }
 
+    /// One window, straight away.
+    static func window(_ id: CGWindowID, completion: @escaping ((CGImage, CGFloat)?) -> Void) {
+        Task {
+            do {
+                let found = try await content().windows.first { $0.windowID == id }
+                await MainActor.run {
+                    // It can have closed in the meantime.
+                    if let w = found { captureWindow(w, completion: completion) } else { NSSound.beep(); completion(nil) }
+                }
+            } catch {
+                await MainActor.run {
+                    ScreenCapture.reportFailure(error)
+                    completion(nil)
+                }
+            }
+        }
+    }
+
     private static func captureWindow(_ w: SCWindow, completion: @escaping ((CGImage, CGFloat)?) -> Void) {
         Task {
             do {

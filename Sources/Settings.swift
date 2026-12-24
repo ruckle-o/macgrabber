@@ -4,13 +4,14 @@ import Carbon.HIToolbox
 // MARK: - Quick-save settings
 
 enum QuickSaveMode: Int, CaseIterable {
-    case entireScreen, region, window
+    case entireScreen, region, window, activeWindow   // the raw value is stored, so add new ones last
 
     var title: String {
         switch self {
         case .entireScreen: return "Entire screen (all displays)"
         case .region: return "Region (drag to select)"
         case .window: return "Window (click to pick)"
+        case .activeWindow: return "Active window (no clicking)"
         }
     }
 }

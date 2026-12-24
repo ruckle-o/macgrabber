@@ -151,8 +151,11 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     private var pixelSection = NSView()
     private var cropSection = NSView()
     private var spotlightSection = NSView()
-    private let dimSlider = NSSlider(value: 60, minValue: 10, maxValue: 100, target: nil, action: nil)
+    private let dimSlider = NSSlider(value: 60, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let dimLabel = NSTextField(labelWithString: "")
+    private var blurSection = NSView()
+    private let blurSlider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
+    private let blurLabel = NSTextField(labelWithString: "")
     private var cornerSection = NSView()
     private var shapeCornerSection = NSView()
     private let shapeCornerSlider = NSSlider(value: 25, minValue: 0, maxValue: 100, target: nil, action: nil)
@@ -174,6 +177,13 @@ final class InspectorView: NSView, NSComboBoxDelegate {
                                                    cell: NSSize(width: 45, height: 24))
     private let bulletColorGrid = SwatchGrid(swatch: CGSize(width: 34, height: 16), columns: 5)
     private let bulletColorWell = NSColorWell()
+    private var symbolSection = NSView()
+    private let symbolGroupControl = ThemedSegments(items: SymbolLibrary.groups.map { .label($0.title) }, columns: 3,
+                                                    cell: NSSize(width: 77, height: 24))
+    /// One grid per group; only the chosen group's is visible.
+    private var symbolGrids: [ThemedSegments] = []
+    private let symbolSizeControl = ThemedSegments(items: ["XS", "S", "M", "L", "XL"].map { .label($0) },
+                                                   cell: NSSize(width: 45, height: 24))
     private var selectionSection = NSView()
     private var arrowSection = NSView()
     private var shadowSection: PanelSection!
@@ -236,8 +246,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         return c
     }
 
-    /// The sharp-to-round slider, used for spotlights and rounded rectangles.
-    private func cornerRow(_ slider: NSSlider, _ label: NSTextField, _ action: Selector) -> NSView {
+    /// A slider with its value beside it.
+    private func sliderRow(_ slider: NSSlider, _ label: NSTextField, _ action: Selector) -> NSView {
         slider.target = self
         slider.action = action
         slider.isContinuous = true
@@ -299,7 +309,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         lineSection = section("Line", [lineCheck, lineColorGrid, lineColorRow])
         stack.addArrangedSubview(lineSection)
 
-        shapeCornerSection = section("Corners", [cornerRow(shapeCornerSlider, shapeCornerLabel, #selector(shapeCornerChanged(_:)))])
+        shapeCornerSection = section("Corners", [sliderRow(shapeCornerSlider, shapeCornerLabel, #selector(shapeCornerChanged(_:)))])
         stack.addArrangedSubview(shapeCornerSection)
 
         widthControl = makeWidthControl(thicknesses: [1, 2, 3.5, 5.5, 8]) { [weak self] i in self?.widthPicked(i) }
@@ -316,23 +326,17 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         arrowSection = section("Arrow head", [arrowHeadControl])
         stack.addArrangedSubview(arrowSection)
 
-        cornerSection = section("Corners", [cornerRow(cornerSlider, cornerLabel, #selector(cornerChanged(_:)))])
+        cornerSection = section("Corners", [sliderRow(cornerSlider, cornerLabel, #selector(cornerChanged(_:)))])
         stack.addArrangedSubview(cornerSection)
 
-        dimSlider.target = self
-        dimSlider.action = #selector(dimChanged(_:))
-        dimSlider.isContinuous = true
-        dimSlider.trackFillColor = Theme.green
-        dimSlider.widthAnchor.constraint(equalToConstant: 195).isActive = true
-        dimLabel.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
-        let dimRow = NSStackView(views: [dimSlider, dimLabel])
-        dimRow.spacing = 6
-        let dimTip = NSTextField(wrappingLabelWithString: "Drag around the area to highlight. Everything outside it gets the grey layer; items you add afterwards stay on top. Click a spotlight to move, reshape or restyle it.")
+        let dimTip = NSTextField(wrappingLabelWithString: "Drag around the area to highlight. Everything outside it gets the grey layer, the blur or both; items you add afterwards stay on top. Click a spotlight to move, reshape or restyle it.")
         dimTip.font = .systemFont(ofSize: 11)
         dimTip.textColor = .secondaryLabelColor
         dimTip.preferredMaxLayoutWidth = contentWidth
-        spotlightSection = section("Grey layer opacity", [dimRow, dimTip])
+        spotlightSection = section("Grey layer opacity", [sliderRow(dimSlider, dimLabel, #selector(dimChanged(_:)))])
         stack.addArrangedSubview(spotlightSection)
+        blurSection = section("Background blur", [sliderRow(blurSlider, blurLabel, #selector(blurChanged(_:))), dimTip])
+        stack.addArrangedSubview(blurSection)
 
         bulletField.alignment = .right
         bulletField.delegate = self
@@ -387,6 +391,28 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         tip.preferredMaxLayoutWidth = contentWidth
         textSection = section("Text", [fontPopup, sizeRow, tip])
         stack.addArrangedSubview(textSection)
+
+        symbolGroupControl.onSelect = { [weak self] i in self?.showSymbolGroup(i) }
+        symbolGrids = SymbolLibrary.groups.map { group in
+            let grid = ThemedSegments(items: group.names.map { n in
+                SymbolLibrary.image(n, pointSize: 16).map { .image($0) } ?? .label("?")
+            }, columns: 6, cell: NSSize(width: 37, height: 32), tips: group.names)
+            grid.onSelect = { [weak self] i in self?.symbolPicked(group.names[i]) }
+            return grid
+        }
+        symbolSizeControl.onSelect = { [weak self] i in
+            guard let self = self else { return }
+            self.style.symbolSize = i
+            self.delegate?.inspector(self, didChange: .symbolSize)
+        }
+        let symbolTip = NSTextField(wrappingLabelWithString: "Pick a symbol, then click the image to place it. To swap a placed symbol, click it with the Select tool and pick another.")
+        symbolTip.font = .systemFont(ofSize: 11)
+        symbolTip.textColor = .secondaryLabelColor
+        symbolTip.preferredMaxLayoutWidth = contentWidth
+        symbolSection = section("Symbols", [symbolGroupControl] + symbolGrids + [symbolSizeControl, symbolTip])
+        stack.addArrangedSubview(symbolSection)
+        // Open on the group with the current symbol.
+        showSymbolGroup(SymbolLibrary.groups.firstIndex { $0.names.contains(style.symbolName) } ?? 0)
 
         colorGrid.onPick = { [weak self] c in
             guard let self = self else { return }
@@ -569,11 +595,20 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         }
         if let p = a as? PixelateAnnotation { style.pixelBlock = (p.blockSize / p.unit).rounded() }
         if let ar = a as? ArrowAnnotation { style.arrowHead = ar.headSize }
-        if let s = a as? SpotlightAnnotation { style.spotlightDim = s.dim; style.spotlightRounding = s.rounding
+        if let s = a as? SpotlightAnnotation { style.spotlightDim = s.dim; style.spotlightBlur = s.blur; style.spotlightRounding = s.rounding
             style.spotlightLine = s.showsLine; style.spotlightColor = s.color }
         if let sh = a as? ShapeAnnotation {
             style.shapeFilled = sh.filled
             if sh.kind == .rounded { style.shapeRounding = sh.rounding }
+        }
+        if let sy = a as? SymbolAnnotation {
+            style.symbolName = sy.name
+            style.symbolSize = sy.sizeLevel
+            // Show the group it is in, unless the open one has it too.
+            let groups = SymbolLibrary.groups, open = symbolGroupControl.selectedSegment
+            if !groups[open].names.contains(sy.name), let i = groups.firstIndex(where: { $0.names.contains(sy.name) }) {
+                showSymbolGroup(i)
+            }
         }
         if let b = a as? BulletAnnotation {
             style.bulletNumber = b.number
@@ -603,8 +638,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         pixelSlider.doubleValue = Double(style.pixelBlock)
         pixelLabel.stringValue = "Block size: \(Int(style.pixelBlock)) pt"
         arrowHeadControl.selectedSegment = style.arrowHead
-        dimSlider.doubleValue = Double(style.spotlightDim * 100)
-        dimLabel.stringValue = "\(Int((style.spotlightDim * 100).rounded()))%"
+        showLayer(dim: style.spotlightDim, blur: style.spotlightBlur)
         cornerSlider.doubleValue = Double(style.spotlightRounding * 100)
         shapeCornerSlider.doubleValue = Double(style.shapeRounding * 100)
         fillSwitch.state = style.shapeFilled ? .on : .off
@@ -614,6 +648,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         lineColorWell.color = style.spotlightColor
         syncBulletNumber()
         bulletSizeControl.selectedSegment = style.bulletSize ?? -1
+        symbolSizeControl.selectedSegment = style.symbolSize ?? -1
+        syncSymbolGrids()
         bulletColorGrid.select(color: style.bulletColor)
         bulletColorWell.color = style.bulletColor
         shadowCheck.state = style.shadowEnabled ? .on : .off
@@ -621,6 +657,24 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         shadowOpacitySlider.doubleValue = Double(style.shadowOpacity * 100)
         shadowOpacityLabel.stringValue = "\(Int((style.shadowOpacity * 100).rounded()))%"
         syncAngleControls()
+    }
+
+    private func showSymbolGroup(_ i: Int) {
+        symbolGroupControl.selectedSegment = i
+        for (k, grid) in symbolGrids.enumerated() { grid.isHidden = k != i }
+        syncSymbolGrids()
+    }
+
+    private func syncSymbolGrids() {
+        for (group, grid) in zip(SymbolLibrary.groups, symbolGrids) {
+            grid.selectedSegment = group.names.firstIndex(of: style.symbolName) ?? -1
+        }
+    }
+
+    private func symbolPicked(_ name: String) {
+        style.symbolName = name
+        syncSymbolGrids()
+        delegate?.inspector(self, didChange: .symbolName)
     }
 
     private func syncBulletNumber() {
@@ -634,11 +688,15 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         syncBulletNumber()
     }
 
-    /// Keeps the slider on the image's actual grey layer, also after undo.
-    func showDim(_ dim: CGFloat) {
+    /// Keeps the sliders on the image's actual grey layer and blur, also after undo.
+    func showLayer(dim: CGFloat, blur: CGFloat) {
         style.spotlightDim = dim
-        dimSlider.doubleValue = Double(dim * 100)
-        dimLabel.stringValue = "\(Int((dim * 100).rounded()))%"
+        style.spotlightBlur = blur
+        for (slider, label, value) in [(dimSlider, dimLabel, dim), (blurSlider, blurLabel, blur)] {
+            let n = Int((value * 100).rounded())
+            slider.integerValue = n
+            label.stringValue = n == 0 ? "Off" : "\(n)%"
+        }
     }
 
     private func setBulletNumber(_ n: Int) {
@@ -721,9 +779,13 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     @objc private func lineWellChanged(_ sender: NSColorWell) { setLineColor(sender.color) }
 
     @objc private func dimChanged(_ sender: NSSlider) {
-        style.spotlightDim = CGFloat(sender.doubleValue.rounded() / 100)
-        dimLabel.stringValue = "\(Int((style.spotlightDim * 100).rounded()))%"
+        showLayer(dim: CGFloat(sender.doubleValue.rounded() / 100), blur: style.spotlightBlur)
         delegate?.inspector(self, didChange: .spotlightDim)
+    }
+
+    @objc private func blurChanged(_ sender: NSSlider) {
+        showLayer(dim: style.spotlightDim, blur: CGFloat(sender.doubleValue.rounded() / 100))
+        delegate?.inspector(self, didChange: .spotlightBlur)
     }
 
     /// The circular slider's 0 is at 12 o'clock going clockwise, while angles here start at 3 o'clock.
@@ -803,7 +865,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     func updateVisibility(selection: Annotation?) {
         var showWidth = false, showColor = false, showOutline = false, showText = false, showPixel = false
         var showArrow = false, showShadow = false, showSpotlight = false, showBullet = false
-        var showFill = false, showShapeCorners = false
+        var showFill = false, showShapeCorners = false, showSymbol = false
         if let a = selection, tool != .crop {
             showWidth = a.usesWidth
             showColor = a.usesColor
@@ -815,6 +877,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
             showSpotlight = a is SpotlightAnnotation
             showBullet = a is BulletAnnotation
             showFill = a is ShapeAnnotation
+            showSymbol = a is SymbolAnnotation
             showShapeCorners = (a as? ShapeAnnotation)?.kind == .rounded
         } else {
             switch tool {
@@ -833,6 +896,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
                 showWidth = true; showSpotlight = true
             case .bullet:
                 showColor = true; showOutline = true; showShadow = true; showBullet = true
+            case .symbol:
+                showColor = true; showShadow = true; showSymbol = true
             case .select, .crop:
                 break
             }
@@ -844,12 +909,14 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         pixelSection.isHidden = !showPixel
         arrowSection.isHidden = !showArrow
         spotlightSection.isHidden = !showSpotlight
+        blurSection.isHidden = !showSpotlight
         cornerSection.isHidden = !showSpotlight
         lineSection.isHidden = !showSpotlight
         fillSection.isHidden = !showFill
         shapeCornerSection.isHidden = !showShapeCorners
         if showSpotlight { syncLineOptions() }
         bulletSection.isHidden = !showBullet
+        symbolSection.isHidden = !showSymbol
         bulletLabel.stringValue = selection is BulletAnnotation ? "Number:" : "Next number:"
         shadowSection.isHidden = !showShadow
         cropSection.isHidden = tool != .crop

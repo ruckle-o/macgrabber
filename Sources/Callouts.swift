@@ -2,12 +2,14 @@ import AppKit
 
 // MARK: - Spotlight
 
-/// A highlighted area: it stays clear, with an optional line around it, while a grey layer covers the rest
-/// of the image. All spotlights in an image share one grey layer (see `drawItems`).
+/// A highlighted area: it stays clear, with an optional line around it, while the rest of the image is
+/// covered by a grey layer, blurred, or both. All spotlights in an image share these (see `drawItems`).
 final class SpotlightAnnotation: Annotation {
     var rect: CGRect
     /// Opacity of the grey layer, 0…1. Kept equal for all spotlights in an image.
     var dim: CGFloat
+    /// Blur of everything outside, 0…1. Shared in the same way.
+    var blur: CGFloat = 0
     /// Corner rounding, 0 (sharp) … 1 (as round as the shape allows). Relative, so it survives reshaping.
     var rounding: CGFloat = 0
     /// Whether the line around the area is drawn, in `color`.
@@ -30,10 +32,16 @@ final class SpotlightAnnotation: Annotation {
     override func clone() -> Annotation {
         let a = SpotlightAnnotation(rect: rect, dim: dim, widthLevel: widthLevel, unit: unit)
         a.copyCommon(from: self)
+        a.blur = blur
         a.rounding = rounding
         a.showsLine = showsLine
         return a
     }
+
+    /// Points of blur at 100%.
+    static let maxBlur: CGFloat = 16
+    /// Blur in pixels. Rises slowly at first, as small differences show most in a light blur.
+    var blurSigma: CGFloat { pow(max(0, min(1, blur)), 1.5) * SpotlightAnnotation.maxBlur * unit }
 
     var path: CGPath {
         let r = max(0, min(1, rounding)) * min(rect.width, rect.height) / 2
@@ -66,9 +74,9 @@ final class SpotlightAnnotation: Annotation {
         rect = resizeRect(o.rect, handle: index, to: p)
     }
 
-    /// Fills `area` with the grey layer, leaving every spotlight clear (overlaps included).
+    /// Fills `area` with the blurred image, if any, and the grey layer, leaving every spotlight clear (overlaps included).
     static func drawLayer(_ ctx: CGContext, spots: [SpotlightAnnotation], over area: CGRect,
-                          blend: CGBlendMode = .normal) {
+                          blurred: CGImage? = nil, blend: CGBlendMode = .normal) {
         guard let dim = spots.last?.dim else { return }
         ctx.saveGState()
         for s in spots {
@@ -77,6 +85,10 @@ final class SpotlightAnnotation: Annotation {
             ctx.addPath(s.path)
             ctx.clip(using: .evenOdd)
         }
+        if let img = blurred {
+            ctx.interpolationQuality = .high
+            drawImage(ctx, img, in: area)
+        }
         ctx.setBlendMode(blend)
         ctx.setFillColor(layerColor.withAlphaComponent(dim).cgColor)
         ctx.fill(area)
@@ -84,16 +96,19 @@ final class SpotlightAnnotation: Annotation {
     }
 }
 
-/// Draws all items in order. The grey layer goes in at the topmost spotlight: it covers the
-/// image and earlier items, while items added later stay bright on top of it.
-/// Text recognition passes `spotlights: false` so the grey layer can't hide any text.
+/// Draws all items in order. The blur and grey layer go in at the topmost spotlight: they affect the
+/// image and earlier items, while items added later stay bright and sharp on top.
+/// Text recognition passes `spotlights: false` so they can't hide any text.
 func drawItems(_ annotations: [Annotation], in ctx: CGContext, imageRect: CGRect, renderer: Renderer, spotlights: Bool = true) {
     let spots = spotlights ? annotations.compactMap { $0 as? SpotlightAnnotation }.filter { $0.rect.intersects(imageRect) } : []
     let layerIndex = annotations.lastIndex { a in spots.contains { $0 === a } }
     for (i, a) in annotations.enumerated() {
         if a is SpotlightAnnotation {
             if i == layerIndex {
-                SpotlightAnnotation.drawLayer(ctx, spots: spots, over: imageRect)
+                let sigma = spots.last?.blurSigma ?? 0
+                let blurred = sigma > 0
+                    ? renderer.blurred(with: annotations[..<i].filter { !($0 is SpotlightAnnotation) }, sigma: sigma) : nil
+                SpotlightAnnotation.drawLayer(ctx, spots: spots, over: imageRect, blurred: blurred)
                 for s in spots { s.render(ctx, renderer: renderer) }
             }
             continue

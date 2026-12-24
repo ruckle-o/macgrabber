@@ -339,6 +339,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 case .entireScreen: ScreenCapture.captureAllDisplays(completion: save)
                 case .region: ScreenCapture.captureRegion(completion: save)
                 case .window: ScreenCapture.captureWindow(completion: save)
+                case .activeWindow:
+                    if !ScreenCapture.captureActiveWindow(completion: save) {
+                        NSSound.beep()
+                        self.flashStatus(" No window")
+                    }
                 }
             }
         }
