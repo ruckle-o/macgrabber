@@ -29,13 +29,13 @@
 - A dark editor with green controls; the Actions, Tools and Drop shadow sections fold away and stay folded
 - Freehand pen and straight lines, with an optional outline
 - Freehand and straight highlighter
-- Rectangles, rounded rectangles and circles/ellipses: line only or filled, with an optional outline and a slider for how round the corners are
-- Arrows with a tapered shaft, small/medium/large heads and an optional outline
+- Rectangles, rounded rectangles and circles/ellipses: with a continuous, dotted, dashed or dash-dot line, or filled, with an optional outline and a slider for how round the corners are
+- Arrows with a tapered shaft, five head sizes and an optional outline
 - Text in any installed font (defaults to bold Arial), with an optional coloured outline
 - Pixelate areas with an adjustable block size
 - **Spotlight** an area: it stays clear, with sharp or rounded corners and an optional line in any colour, while the rest gets an adjustable grey layer, a Gaussian blur, or both
 - **Numbered bullets** (1–99) that count up as you place them, with separate circle and number colours
-- **Symbols**: 76 SF Symbols in six groups (Edit, Human, Devices, Connectivity, Media, Shapes), in any colour. Symbols that need a newer macOS than yours are left out
+- **Symbols**: 81 SF Symbols in six groups (Edit, Human, Devices, Connectivity, Media, Shapes), in any colour. Symbols that need a newer macOS than yours are left out
 - Drop shadows with adjustable size, opacity and angle
 - 5 thickness presets, 10 preset colours plus a custom colour picker
 - Crop, resize the whole image, unlimited undo/redo

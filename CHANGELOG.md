@@ -2,6 +2,16 @@
 
 All notable changes to MacGrabber are listed here.
 
+## [1.10.0] — 2026-12-24
+
+### Added
+- Rectangle, rounded rectangle and circle/ellipse: choose a continuous, dotted, dashed or dash-dot line.
+- Arrow: five head sizes, XS to XL, instead of three.
+- Symbols: scissors (Edit), person (Human), server and database (Devices), filled heart and star (Shapes).
+
+### Removed
+- Symbols: the cable connector under Devices, which looked like a person.
+
 ## [1.9.0] — 2026-12-24
 
 ### Added

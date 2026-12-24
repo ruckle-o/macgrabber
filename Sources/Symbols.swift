@@ -13,16 +13,16 @@ enum SymbolLibrary {
     static let groups: [Group] = [
         Group(title: "Edit", names: [
             "bandage.fill", "circle.lefthalf.filled", "dial.high.fill", "eraser.fill", "inset.filled.circle.dashed",
-            "paintbrush.fill", "pencil"]),
+            "paintbrush.fill", "pencil", "scissors"]),
         Group(title: "Human", names: [
             "eye.fill", "face.smiling.inverse", "figure.2.ascending", "figure.arms.open", "figure.stand",
             "figure.stand.dress", "folder.and.person.fill", "hand.point.left.fill", "hand.point.right.fill",
-            "hand.point.up.fill", "hand.thumbsup.fill"]),
+            "hand.point.up.fill", "hand.thumbsup.fill", "person.fill"]),
         Group(title: "Devices", names: [
             "battery.25percent", "battery.50percent", "battery.75percent", "battery.100percent",
-            "battery.100percent.bolt", "microphone.fill", "phone.fill", "video.circle.fill", "cable.connector",
+            "battery.100percent.bolt", "microphone.fill", "phone.fill", "video.circle.fill",
             "desktopcomputer", "computermouse.fill", "ipad.gen1", "iphone.gen3", "keyboard", "keyboard.fill",
-            "laptopcomputer", "pc", "printer.fill"]),
+            "laptopcomputer", "pc", "printer.fill", "server.rack", "cylinder.split.1x2.fill"]),
         Group(title: "Connectivity", names: [
             "printer.fill", "cellularbars", "cellularbars.circle.fill", "dot.radiowaves.up.forward", "icloud.fill",
             "icloud", "network", "wave.3.forward.circle.fill", "wifi.square.fill"]),
@@ -32,7 +32,7 @@ enum SymbolLibrary {
         Group(title: "Shapes", names: [
             "app.fill", "button.angledtop.vertical.left.fill", "button.angledtop.vertical.right.fill", "capsule",
             "capsule.fill", "hexagon", "hexagon.fill", "octagon", "octagon.fill", "shield", "triangle", "triangle.fill",
-            "viewfinder", "checkmark.circle", "checkmark", "checkmark.circle.dotted", "checkmark.circle.fill", "nosign",
+            "heart.fill", "star.fill", "viewfinder", "checkmark.circle", "checkmark", "checkmark.circle.dotted", "checkmark.circle.fill", "nosign",
             "arrow.backward.circle.fill", "arrow.clockwise.circle.fill", "arrow.down", "arrow.down.circle.fill",
             "arrow.forward", "arrow.right.circle.fill"]),
     ].map { g in Group(title: g.title, names: g.names.filter { image($0, pointSize: 12) != nil }) }

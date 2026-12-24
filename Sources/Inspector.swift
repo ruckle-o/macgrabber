@@ -160,6 +160,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     private var shapeCornerSection = NSView()
     private let shapeCornerSlider = NSSlider(value: 25, minValue: 0, maxValue: 100, target: nil, action: nil)
     private let shapeCornerLabel = NSTextField(labelWithString: "")
+    private var lineTypeSection = NSView()
+    private var lineTypeControl: ThemedSegments!
     private var fillSection = NSView()
     private let fillSwitch = ThemedSwitch(title: "Fill shape")
     private var lineSection = NSView()
@@ -187,8 +189,8 @@ final class InspectorView: NSView, NSComboBoxDelegate {
     private var selectionSection = NSView()
     private var arrowSection = NSView()
     private var shadowSection: PanelSection!
-    private let arrowHeadControl = ThemedSegments(items: ["Small", "Medium", "Large"].map { .label($0) },
-                                                  cell: NSSize(width: 76, height: 24))
+    private let arrowHeadControl = ThemedSegments(items: ["XS", "S", "M", "L", "XL"].map { .label($0) },
+                                                  cell: NSSize(width: 45, height: 24))
     private let shadowCheck = ThemedCheckbox(title: "Drop shadow")
     private var shadowSizeControl: ThemedSegments!
     private let shadowOpacitySlider = NSSlider(value: 50, minValue: 10, maxValue: 100, target: nil, action: nil)
@@ -232,6 +234,32 @@ final class InspectorView: NSView, NSComboBoxDelegate {
             NSColor.black.setFill()
             NSBezierPath(roundedRect: NSRect(x: 2, y: (r.height - thickness) / 2, width: r.width - 4, height: thickness),
                          xRadius: thickness / 2, yRadius: thickness / 2).fill()
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }
+
+    private func lineTypeImage(_ type: LineType) -> NSImage {
+        let img = NSImage(size: NSSize(width: 42, height: 14), flipped: false) { r in
+            let w: CGFloat = 3
+            let p = NSBezierPath()
+            p.lineWidth = w
+            p.lineCapStyle = .round
+            // Each pattern ends where it began, so all four are centred.
+            let spans: [(CGFloat, CGFloat)]
+            switch type {
+            case .solid: spans = [(3, 39)]
+            case .dotted: spans = stride(from: 3, through: 39, by: 6).map { (x: CGFloat) in (x, x + 0.01) }
+            case .dashed: spans = [(3, 9), (18, 24), (33, 39)]
+            case .dashDot: spans = [(3, 10), (16.5, 16.51), (23, 30), (36.5, 36.51)]
+            }
+            for (a, b) in spans {
+                p.move(to: NSPoint(x: a, y: r.midY))
+                p.line(to: NSPoint(x: b, y: r.midY))
+            }
+            NSColor.black.setStroke()
+            p.stroke()
             return true
         }
         img.isTemplate = true
@@ -315,6 +343,16 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         widthControl = makeWidthControl(thicknesses: [1, 2, 3.5, 5.5, 8]) { [weak self] i in self?.widthPicked(i) }
         widthSection = section("Thickness", [widthControl])
         stack.addArrangedSubview(widthSection)
+
+        lineTypeControl = ThemedSegments(items: LineType.allCases.map { .image(lineTypeImage($0)) },
+                                         cell: NSSize(width: 57, height: 24), tips: LineType.allCases.map { $0.title })
+        lineTypeControl.onSelect = { [weak self] i in
+            guard let self = self else { return }
+            self.style.shapeLine = LineType(rawValue: i) ?? .solid
+            self.delegate?.inspector(self, didChange: .shapeLine)
+        }
+        lineTypeSection = section("Line type", [lineTypeControl])
+        stack.addArrangedSubview(lineTypeSection)
 
         fillSwitch.target = self
         fillSwitch.action = #selector(fillToggled(_:))
@@ -599,6 +637,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
             style.spotlightLine = s.showsLine; style.spotlightColor = s.color }
         if let sh = a as? ShapeAnnotation {
             style.shapeFilled = sh.filled
+            style.shapeLine = sh.lineType
             if sh.kind == .rounded { style.shapeRounding = sh.rounding }
         }
         if let sy = a as? SymbolAnnotation {
@@ -642,6 +681,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         cornerSlider.doubleValue = Double(style.spotlightRounding * 100)
         shapeCornerSlider.doubleValue = Double(style.shapeRounding * 100)
         fillSwitch.state = style.shapeFilled ? .on : .off
+        lineTypeControl.selectedSegment = style.shapeLine.rawValue
         syncCornerLabels()
         lineCheck.state = style.spotlightLine ? .on : .off
         lineColorGrid.select(color: style.spotlightColor)
@@ -747,6 +787,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
 
     @objc private func fillToggled(_ sender: NSButton) {
         style.shapeFilled = sender.state == .on
+        lineTypeSection.isHidden = style.shapeFilled   // a filled shape has no visible line
         delegate?.inspector(self, didChange: .shapeFilled)
     }
 
@@ -913,6 +954,7 @@ final class InspectorView: NSView, NSComboBoxDelegate {
         cornerSection.isHidden = !showSpotlight
         lineSection.isHidden = !showSpotlight
         fillSection.isHidden = !showFill
+        lineTypeSection.isHidden = !showFill || style.shapeFilled
         shapeCornerSection.isHidden = !showShapeCorners
         if showSpotlight { syncLineOptions() }
         bulletSection.isHidden = !showBullet

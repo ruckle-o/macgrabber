@@ -179,6 +179,8 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
             if let sh = a as? ShapeAnnotation, sh.kind == .rounded { sh.rounding = s.shapeRounding }
         case .shapeFilled:
             if let sh = a as? ShapeAnnotation { sh.filled = s.shapeFilled }
+        case .shapeLine:
+            if let sh = a as? ShapeAnnotation { sh.lineType = s.shapeLine }
         case .spotlightDim, .spotlightBlur:
             break   // handled above
         }
@@ -501,6 +503,7 @@ final class CanvasView: NSView, NSTextViewDelegate, NSMenuItemValidation {
         if let sh = a as? ShapeAnnotation {
             sh.rounding = style.shapeRounding
             sh.filled = style.shapeFilled
+            sh.lineType = style.shapeLine
         }
     }
 

@@ -177,7 +177,7 @@ struct Style {
     var fontSizePt: CGFloat = 32
     var bold = true
     var pixelBlock: CGFloat = 10
-    var arrowHead = 1            // 0 small, 1 medium, 2 large
+    var arrowHead = 2            // 0…4, XS to XL
     var shadowEnabled = false
     var shadowLevel = 1          // 0…4, distance and softness
     var shadowOpacity: CGFloat = 0.5
@@ -189,6 +189,7 @@ struct Style {
     var spotlightColor: NSColor = Presets.colors[9]
     var shapeRounding: CGFloat = 0.25   // corners of rounded rectangles
     var shapeFilled = false
+    var shapeLine = LineType.solid
     var symbolName = "checkmark.circle.fill"
     var symbolSize: Int? = 2        // nil after resizing by hand
     var bulletNumber = 1
@@ -199,12 +200,12 @@ struct Style {
 enum StyleField {
     case color, width, outlineEnabled, outlineColor, outlineLevel, font, pixel, arrowHead, shadow
     case spotlightDim, spotlightBlur, spotlightRounding, spotlightLine, spotlightColor, bulletNumber, bulletColor, bulletSize
-    case shapeRounding, shapeFilled, symbolName, symbolSize
+    case shapeRounding, shapeFilled, shapeLine, symbolName, symbolSize
 }
 
 extension Presets {
-    /// Arrow head size relative to the shaft: small, medium, large.
-    static let arrowHeadScale: [CGFloat] = [0.7, 1.0, 1.45]
+    /// Arrow head size relative to the shaft, XS to XL.
+    static let arrowHeadScale: [CGFloat] = [0.5, 0.7, 1.0, 1.45, 2.0]
     /// Drop-shadow distance and blur (points) for the 5 levels.
     static let shadowOffset: [CGFloat] = [1, 2, 3.5, 5.5, 8]
     static let shadowBlur: [CGFloat] = [1.5, 3, 5.5, 9, 14]
@@ -524,8 +525,8 @@ final class LineAnnotation: Annotation {
 final class ArrowAnnotation: Annotation {
     var start: CGPoint
     var end: CGPoint
-    /// Head size relative to the shaft: 0 small, 1 medium, 2 large.
-    var headSize = 1
+    /// Head size relative to the shaft, 0…4 (XS to XL).
+    var headSize = 2
 
     init(start: CGPoint, end: CGPoint, color: NSColor, widthLevel: Int, unit: CGFloat) {
         self.start = start; self.end = end
@@ -551,7 +552,7 @@ final class ArrowAnnotation: Annotation {
         let len = hypot(dx, dy)
         guard len > 0.5 else { return path }
         let w = lineWidth
-        let k = Presets.arrowHeadScale[max(0, min(2, headSize))]
+        let k = Presets.arrowHeadScale[max(0, min(4, headSize))]
         var headLen = max(w * 4.2, 12 * unit) * k
         var headW = max(w * 3.4, 10 * unit) * k
         if headLen > len * 0.7 {
@@ -635,6 +636,30 @@ enum ShapeKind: CaseIterable {
     }
 }
 
+/// How the line around a shape is drawn.
+enum LineType: Int, CaseIterable {
+    case solid, dotted, dashed, dashDot
+
+    var title: String {
+        switch self {
+        case .solid: return "Continuous"
+        case .dotted: return "Dotted"
+        case .dashed: return "Dashed"
+        case .dashDot: return "Dash-dot"
+        }
+    }
+
+    /// Length of a dash (without its round ends) and distance between dashes, in line widths. A dotted line's dashes are dots.
+    var pattern: (dash: CGFloat, period: CGFloat) {
+        switch self {
+        case .solid: return (0, 0)
+        case .dotted: return (0, 2)
+        case .dashed: return (2, 5)
+        case .dashDot: return (2.5, 7.5)
+        }
+    }
+}
+
 final class ShapeAnnotation: Annotation {
     var rect: CGRect
     let kind: ShapeKind
@@ -642,6 +667,8 @@ final class ShapeAnnotation: Annotation {
     var rounding: CGFloat = 0.25
     /// Fills the inside with the same colour as the line.
     var filled = false
+    /// Only shows while the shape isn't filled.
+    var lineType = LineType.solid
 
     override var tool: Tool { kind.tool }
     override var supportsOutline: Bool { true }
@@ -658,6 +685,7 @@ final class ShapeAnnotation: Annotation {
         a.copyCommon(from: self)
         a.rounding = rounding
         a.filled = filled
+        a.lineType = lineType
         return a
     }
 
@@ -676,9 +704,77 @@ final class ShapeAnnotation: Annotation {
 
     override var bounds: CGRect { rect }
 
+    private var isSharp: Bool { kind == .rectangle || (kind == .rounded && rounding <= 0) }
+
+    /// The centre lines of all dashes and dots. The pattern is stretched slightly to come out even:
+    /// around the whole shape, or for sharp corners along each side, with a dash or dot in every corner.
+    private var dashes: CGPath {
+        let w = lineWidth, dash = lineType.pattern.dash * w, wanted = lineType.pattern.period * w
+        let out = CGMutablePath()
+        func dot(_ p: CGPoint) { out.move(to: p); out.addLine(to: CGPoint(x: p.x + 0.01, y: p.y)) }
+
+        guard isSharp else {
+            let r = kind == .rounded ? rounding * min(rect.width, rect.height) / 2 : 0
+            let a = rect.width / 2, b = rect.height / 2
+            let length = kind == .rounded
+                ? 2 * (rect.width + rect.height) - 8 * r + 2 * .pi * r
+                : .pi * (3 * (a + b) - sqrt((3 * a + b) * (a + 3 * b)))   // Ramanujan's ellipse perimeter
+            // A multiple of 4 looks symmetrical, but with only a few dashes it would change the spacing too much.
+            let step: CGFloat = length / wanted > 16 ? 4 : 2
+            let period = length / (max(1, (length / wanted / step).rounded()) * step)
+            let d = max(0.01, min(dash, period / 2))
+            let gap = period - d
+            let lengths = lineType == .dashDot ? [d, gap / 2, 0.01, gap / 2 - 0.01] : [d, gap]
+            return path.copy(dashingWithPhase: d / 2, lengths: lengths)
+        }
+
+        let c = [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY),
+                 CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY)]
+        for i in 0..<4 {
+            let from = c[i], to = c[(i + 1) % 4], before = c[(i + 3) % 4]
+            func point(_ d: CGFloat, towards q: CGPoint) -> CGPoint {
+                let l = max(0.01, hypot(q.x - from.x, q.y - from.y))
+                let t = min(d, l / 2) / l
+                return CGPoint(x: from.x + (q.x - from.x) * t, y: from.y + (q.y - from.y) * t)
+            }
+            if dash > 0 {
+                out.move(to: point(dash / 2, towards: before))
+                out.addLine(to: from)
+                out.addLine(to: point(dash / 2, towards: to))
+            } else {
+                dot(from)
+            }
+            let length = hypot(to.x - from.x, to.y - from.y)
+            let n = max(1, Int((length / wanted).rounded()))
+            func along(_ d: CGFloat) -> CGPoint {
+                CGPoint(x: from.x + (to.x - from.x) * d / max(0.01, length), y: from.y + (to.y - from.y) * d / max(0.01, length))
+            }
+            let period = length / CGFloat(n)
+            for k in 0..<n {
+                let at = CGFloat(k) * period
+                if k > 0 {
+                    if dash > 0 {
+                        out.move(to: along(at - dash / 2))
+                        out.addLine(to: along(at + dash / 2))
+                    } else {
+                        dot(along(at))
+                    }
+                }
+                if lineType == .dashDot { dot(along(at + period / 2)) }
+            }
+        }
+        return out
+    }
+
     override func draw(_ ctx: CGContext, renderer: Renderer) {
-        let sharp = kind == .rectangle || (kind == .rounded && rounding <= 0)
-        let join: CGLineJoin = sharp ? .miter : .round
+        let join: CGLineJoin = isSharp ? .miter : .round
+        if lineType != .solid, !filled {
+            let d = dashes
+            // The outline goes all the way around each dash.
+            if outlineEnabled { strokePath(ctx, d, color: outlineColor, width: outlinedWidth, join: join) }
+            strokePath(ctx, d, color: color, width: lineWidth, join: join)
+            return
+        }
         if outlineEnabled { strokePath(ctx, path, color: outlineColor, width: outlinedWidth, join: join) }
         if filled {
             ctx.setFillColor(color.cgColor)
